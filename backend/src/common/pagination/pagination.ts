@@ -27,7 +27,9 @@ export interface Page<T> {
 }
 
 /** The app treats a cursor as an opaque string; inside it is base64url(JSON). */
-export function encodeCursor(value: Record<string, string | number>): string {
+export function encodeCursor(
+  value: Record<string, string | number | null>,
+): string {
   return Buffer.from(JSON.stringify(value), 'utf8').toString('base64url');
 }
 
@@ -56,7 +58,7 @@ export function decodeCursor<T extends Record<string, unknown>>(
 export function toPage<T>(
   rows: T[],
   limit: number,
-  cursorOf: (last: T) => Record<string, string | number>,
+  cursorOf: (last: T) => Record<string, string | number | null>,
 ): Page<T> {
   const hasMore = rows.length > limit;
   const items = hasMore ? rows.slice(0, limit) : rows;
