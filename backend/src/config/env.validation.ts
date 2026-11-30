@@ -1,0 +1,54 @@
+import { plainToInstance } from 'class-transformer';
+import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUrl, Min, MinLength, validateSync } from 'class-validator';
+
+/**
+ * Every environment variable the server needs. The server refuses to start
+ * when one is missing or invalid, instead of failing later on a real request.
+ */
+class EnvironmentVariables {
+  @IsIn(['development', 'production', 'test'])
+  NODE_ENV: string = 'development';
+
+  @IsInt()
+  @Min(1)
+  PORT: number = 3000;
+
+  @IsString()
+  @IsNotEmpty()
+  DATABASE_URL!: string;
+
+  @IsString()
+  @MinLength(32, { message: 'JWT_ACCESS_SECRET must be at least 32 characters (use: openssl rand -base64 48)' })
+  JWT_ACCESS_SECRET!: string;
+
+  @IsInt()
+  @Min(60)
+  JWT_ACCESS_TTL_SECONDS: number = 900;
+
+  @IsInt()
+  @Min(1)
+  REFRESH_TOKEN_TTL_DAYS: number = 30;
+
+  @IsUrl({ require_tld: true, protocols: ['https'], require_protocol: true })
+  FOOTBALL_API_BASE_URL: string = 'https://v3.football.api-sports.io';
+
+  @IsOptional()
+  @IsString()
+  FOOTBALL_API_KEY?: string;
+
+  @IsInt()
+  FOOTBALL_TEAM_ID: number = 529;
+
+  @IsInt()
+  FOOTBALL_SEASON: number = 2024;
+}
+
+export function validateEnv(config: Record<string, unknown>): EnvironmentVariables {
+  const env = plainToInstance(EnvironmentVariables, config, { enableImplicitConversion: true });
+  const errors = validateSync(env);
+  if (errors.length > 0) {
+    const lines = errors.map((e) => `  - ${e.property}: ${Object.values(e.constraints ?? {}).join(', ')}`);
+    throw new Error(`Invalid environment variables:\n${lines.join('\n')}`);
+  }
+  return env;
+}
