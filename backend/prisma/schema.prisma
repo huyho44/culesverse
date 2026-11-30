@@ -1,0 +1,615 @@
+// CulesVerse – Prisma schema (mirrors docs/schema.sql, Section 5.1 of the A01 report)
+// Tables/columns use snake_case in PostgreSQL (@@map/@map); code uses PascalCase/camelCase.
+// CHECK constraints and partial unique indexes that Prisma cannot express are added
+// in the first migration by hand (see prisma/check_constraints.sql).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ===================== Enums =====================
+enum UserRole {
+  USER
+  MODERATOR
+  ADMIN
+  @@map("user_role")
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  @@map("user_status")
+}
+
+enum PublishStatus {
+  DRAFT
+  PUBLISHED
+  WITHDRAWN
+  @@map("publish_status")
+}
+
+enum HistoryCategory {
+  MILESTONE
+  TROPHY
+  LEGEND
+  @@map("history_category")
+}
+
+enum MatchStatus {
+  SCHEDULED
+  LIVE
+  FINISHED
+  POSTPONED
+  CANCELLED
+  @@map("match_status")
+}
+
+enum EventType {
+  GOAL
+  OWN_GOAL
+  PENALTY_GOAL
+  YELLOW_CARD
+  RED_CARD
+  SUBSTITUTION
+  VAR
+  @@map("event_type")
+}
+
+enum UgcStatus {
+  VISIBLE
+  HIDDEN
+  DELETED
+  @@map("ugc_status")
+}
+
+enum DiscussionType {
+  MATCH
+  TOPIC
+  @@map("discussion_type")
+}
+
+enum PollStatus {
+  DRAFT
+  OPEN
+  CLOSED
+  @@map("poll_status")
+}
+
+enum ReportReason {
+  ABUSE
+  SPAM
+  OFF_TOPIC
+  MISINFORMATION
+  OTHER
+  @@map("report_reason")
+}
+
+enum ReportStatus {
+  PENDING
+  DISMISSED
+  ACTIONED
+  @@map("report_status")
+}
+
+enum ModerationAction {
+  DISMISS
+  HIDE
+  @@map("moderation_action")
+}
+
+// ===================== Identity =====================
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  email        String     @unique @db.VarChar(254)
+  passwordHash String     @map("password_hash") @db.VarChar(255)
+  displayName  String     @map("display_name") @db.VarChar(50)
+  avatarUrl    String?    @map("avatar_url")
+  city         String?    @db.VarChar(100)
+  role         UserRole   @default(USER)
+  status       UserStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+
+  refreshTokens   RefreshToken[]
+  newsItems       NewsItem[]
+  historyEntries  HistoryEntry[]
+  highlights      Highlight[]
+  venues          Venue[]
+  watchParties    WatchParty[]
+  attendances     Attendance[]
+  venueReviews    VenueReview[]
+  comments        Comment[]
+  polls           Poll[]
+  pollVotes       PollVote[]
+  stories         Story[]
+  quizAttempts    QuizAttempt[]
+  reports         Report[]             @relation("ReportReporter")
+  decisions       ModerationDecision[] @relation("DecisionModerator")
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.VarChar(128)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
+
+// ===================== Content =====================
+model NewsItem {
+  id           String        @id @default(uuid()) @db.Uuid
+  title        String        @db.VarChar(200)
+  summary      String?
+  body         String?
+  publisher    String?       @db.VarChar(100)
+  sourceUrl    String?       @map("source_url")
+  publishedAt  DateTime?     @map("published_at") @db.Timestamptz
+  isOfficial   Boolean       @default(false) @map("is_official")
+  thumbnailUrl String?       @map("thumbnail_url")
+  status       PublishStatus @default(DRAFT)
+  createdById  String        @map("created_by") @db.Uuid
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  createdBy User @relation(fields: [createdById], references: [id])
+
+  @@index([status, publishedAt(sort: Desc)], map: "idx_news_feed")
+  @@map("news_items")
+}
+
+model HistoryEntry {
+  id          String          @id @default(uuid()) @db.Uuid
+  category    HistoryCategory
+  title       String          @db.VarChar(200)
+  periodLabel String?         @map("period_label") @db.VarChar(50)
+  eventDate   DateTime?       @map("event_date") @db.Date
+  description String
+  imageUrl    String?         @map("image_url")
+  source      String?         @db.VarChar(200)
+  status      PublishStatus   @default(DRAFT)
+  createdById String          @map("created_by") @db.Uuid
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+
+  createdBy User @relation(fields: [createdById], references: [id])
+
+  @@map("history_entries")
+}
+
+model ClubProfile {
+  id          Int      @id @default(1) @db.SmallInt
+  name        String   @db.VarChar(100)
+  foundedYear Int?     @map("founded_year") @db.SmallInt
+  stadium     String?  @db.VarChar(100)
+  summary     String?
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("club_profile")
+}
+
+model Story {
+  id          String        @id @default(uuid()) @db.Uuid
+  title       String        @db.VarChar(200)
+  body        String
+  imageUrl    String?       @map("image_url")
+  publishDate DateTime      @map("publish_date") @db.Date
+  status      PublishStatus @default(DRAFT)
+  createdById String        @map("created_by") @db.Uuid
+
+  createdBy User  @relation(fields: [createdById], references: [id])
+  quiz      Quiz?
+
+  @@map("stories")
+}
+
+// ===================== Match =====================
+model Competition {
+  id           String  @id @default(uuid()) @db.Uuid
+  providerRef  String  @unique @map("provider_ref") @db.VarChar(50)
+  name         String  @db.VarChar(100)
+  season       String  @db.VarChar(20)
+  hasStandings Boolean @default(true) @map("has_standings")
+
+  matches   Match[]
+  standings Standing[]
+
+  @@map("competitions")
+}
+
+model Team {
+  id          String  @id @default(uuid()) @db.Uuid
+  providerRef String  @unique @map("provider_ref") @db.VarChar(50)
+  name        String  @db.VarChar(100)
+  shortName   String? @map("short_name") @db.VarChar(20)
+  crestUrl    String? @map("crest_url")
+
+  homeMatches Match[]          @relation("HomeTeam")
+  awayMatches Match[]          @relation("AwayTeam")
+  statistics  MatchStatistic[]
+  events      MatchEvent[]
+  lineups     Lineup[]
+  standings   Standing[]
+
+  @@map("teams")
+}
+
+model Match {
+  id            String      @id @default(uuid()) @db.Uuid
+  providerRef   String      @unique @map("provider_ref") @db.VarChar(50)
+  competitionId String      @map("competition_id") @db.Uuid
+  homeTeamId    String      @map("home_team_id") @db.Uuid
+  awayTeamId    String      @map("away_team_id") @db.Uuid
+  kickoffAt     DateTime    @map("kickoff_at") @db.Timestamptz
+  status        MatchStatus
+  homeScore     Int?        @map("home_score") @db.SmallInt
+  awayScore     Int?        @map("away_score") @db.SmallInt
+  stadium       String?     @db.VarChar(100)
+  lastSyncedAt  DateTime    @map("last_synced_at") @db.Timestamptz
+
+  competition  Competition      @relation(fields: [competitionId], references: [id])
+  homeTeam     Team             @relation("HomeTeam", fields: [homeTeamId], references: [id])
+  awayTeam     Team             @relation("AwayTeam", fields: [awayTeamId], references: [id])
+  statistics   MatchStatistic[]
+  events       MatchEvent[]
+  lineups      Lineup[]
+  highlights   Highlight[]
+  watchParties WatchParty[]
+  discussion   Discussion?
+  polls        Poll[]
+
+  @@index([status, kickoffAt], map: "idx_matches_status_kickoff")
+  @@map("matches")
+}
+
+model MatchStatistic {
+  matchId  String  @map("match_id") @db.Uuid
+  teamId   String  @map("team_id") @db.Uuid
+  statType String  @map("stat_type") @db.VarChar(30)
+  value    Decimal @db.Decimal(6, 2)
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  team  Team  @relation(fields: [teamId], references: [id])
+
+  @@id([matchId, teamId, statType])
+  @@map("match_statistics")
+}
+
+model MatchEvent {
+  id          String    @id @default(uuid()) @db.Uuid
+  matchId     String    @map("match_id") @db.Uuid
+  teamId      String    @map("team_id") @db.Uuid
+  minute      Int       @db.SmallInt
+  extraMinute Int?      @map("extra_minute") @db.SmallInt
+  type        EventType
+  playerName  String?   @map("player_name") @db.VarChar(100)
+  detail      String?   @db.VarChar(200)
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  team  Team  @relation(fields: [teamId], references: [id])
+
+  @@index([matchId, minute, extraMinute], map: "idx_events_match")
+  @@map("match_events")
+}
+
+model Lineup {
+  id        String  @id @default(uuid()) @db.Uuid
+  matchId   String  @map("match_id") @db.Uuid
+  teamId    String  @map("team_id") @db.Uuid
+  formation String? @db.VarChar(20)
+
+  match   Match          @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  team    Team           @relation(fields: [teamId], references: [id])
+  players LineupPlayer[]
+
+  @@unique([matchId, teamId])
+  @@map("lineups")
+}
+
+model LineupPlayer {
+  id          String  @id @default(uuid()) @db.Uuid
+  lineupId    String  @map("lineup_id") @db.Uuid
+  playerName  String  @map("player_name") @db.VarChar(100)
+  shirtNumber Int?    @map("shirt_number") @db.SmallInt
+  position    String? @db.VarChar(20)
+  isStarter   Boolean @map("is_starter")
+
+  lineup Lineup @relation(fields: [lineupId], references: [id], onDelete: Cascade)
+
+  @@map("lineup_players")
+}
+
+model Standing {
+  competitionId String   @map("competition_id") @db.Uuid
+  teamId        String   @map("team_id") @db.Uuid
+  position      Int      @db.SmallInt
+  played        Int      @db.SmallInt
+  won           Int      @db.SmallInt
+  drawn         Int      @db.SmallInt
+  lost          Int      @db.SmallInt
+  goalsFor      Int      @map("goals_for") @db.SmallInt
+  goalsAgainst  Int      @map("goals_against") @db.SmallInt
+  points        Int      @db.SmallInt
+  updatedAt     DateTime @map("updated_at") @db.Timestamptz
+
+  competition Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  team        Team        @relation(fields: [teamId], references: [id])
+
+  @@id([competitionId, teamId])
+  @@map("standings")
+}
+
+model Highlight {
+  id            String        @id @default(uuid()) @db.Uuid
+  matchId       String        @map("match_id") @db.Uuid
+  title         String        @db.VarChar(200)
+  description   String?       @db.VarChar(500)
+  sourceName    String        @map("source_name") @db.VarChar(100)
+  videoUrl      String        @map("video_url")
+  playableInApp Boolean       @default(false) @map("playable_in_app")
+  thumbnailUrl  String?       @map("thumbnail_url")
+  durationSec   Int?          @map("duration_sec")
+  status        PublishStatus @default(DRAFT)
+  publishedAt   DateTime?     @map("published_at") @db.Timestamptz
+  createdById   String        @map("created_by") @db.Uuid
+
+  match     Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  createdBy User  @relation(fields: [createdById], references: [id])
+
+  @@map("highlights")
+}
+
+// ===================== Venue =====================
+model Venue {
+  id          String        @id @default(uuid()) @db.Uuid
+  name        String        @db.VarChar(150)
+  address     String        @db.VarChar(300)
+  city        String        @db.VarChar(100)
+  area        String?       @db.VarChar(100)
+  latitude    Decimal       @db.Decimal(9, 6)
+  longitude   Decimal       @db.Decimal(9, 6)
+  phone       String?       @db.VarChar(30)
+  description String?
+  imageUrl    String?       @map("image_url")
+  avgRating   Decimal?      @map("avg_rating") @db.Decimal(2, 1)
+  reviewCount Int           @default(0) @map("review_count")
+  status      PublishStatus @default(DRAFT)
+  createdById String        @map("created_by") @db.Uuid
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  createdBy    User          @relation(fields: [createdById], references: [id])
+  watchParties WatchParty[]
+  reviews      VenueReview[]
+
+  @@index([city, status], map: "idx_venues_city")
+  @@map("venues")
+}
+
+model WatchParty {
+  id            String        @id @default(uuid()) @db.Uuid
+  venueId       String        @map("venue_id") @db.Uuid
+  matchId       String        @map("match_id") @db.Uuid
+  title         String        @db.VarChar(150)
+  description   String?
+  organizerName String?       @map("organizer_name") @db.VarChar(100)
+  startsAt      DateTime      @map("starts_at") @db.Timestamptz
+  capacity      Int?
+  attendeeCount Int           @default(0) @map("attendee_count")
+  status        PublishStatus @default(DRAFT)
+  createdById   String        @map("created_by") @db.Uuid
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  venue       Venue        @relation(fields: [venueId], references: [id])
+  match       Match        @relation(fields: [matchId], references: [id])
+  createdBy   User         @relation(fields: [createdById], references: [id])
+  attendances Attendance[]
+
+  @@index([matchId, status], map: "idx_parties_match")
+  @@map("watch_parties")
+}
+
+model Attendance {
+  watchPartyId String   @map("watch_party_id") @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  watchParty WatchParty @relation(fields: [watchPartyId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([watchPartyId, userId])
+  @@map("attendances")
+}
+
+model VenueReview {
+  id        String    @id @default(uuid()) @db.Uuid
+  venueId   String    @map("venue_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  rating    Int       @db.SmallInt
+  content   String?   @db.VarChar(1000)
+  status    UgcStatus @default(VISIBLE)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  venue   Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reports Report[]
+
+  @@unique([venueId, userId])
+  @@map("venue_reviews")
+}
+
+// ===================== Community =====================
+model Discussion {
+  id        String         @id @default(uuid()) @db.Uuid
+  type      DiscussionType
+  matchId   String?        @unique @map("match_id") @db.Uuid
+  title     String         @db.VarChar(200)
+  isOpen    Boolean        @default(true) @map("is_open")
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz
+
+  match    Match?    @relation(fields: [matchId], references: [id])
+  comments Comment[]
+
+  @@map("discussions")
+}
+
+model Comment {
+  id              String    @id @default(uuid()) @db.Uuid
+  discussionId    String    @map("discussion_id") @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  parentId        String?   @map("parent_id") @db.Uuid
+  content         String    @db.VarChar(2000)
+  clientRequestId String    @map("client_request_id") @db.Uuid
+  status          UgcStatus @default(VISIBLE)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  discussion Discussion @relation(fields: [discussionId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id])
+  parent     Comment?   @relation("CommentReplies", fields: [parentId], references: [id])
+  replies    Comment[]  @relation("CommentReplies")
+  reports    Report[]
+
+  @@unique([userId, clientRequestId])
+  @@index([discussionId, createdAt], map: "idx_comments_discussion")
+  @@map("comments")
+}
+
+model Poll {
+  id          String     @id @default(uuid()) @db.Uuid
+  question    String     @db.VarChar(300)
+  matchId     String?    @map("match_id") @db.Uuid
+  status      PollStatus @default(DRAFT)
+  closesAt    DateTime?  @map("closes_at") @db.Timestamptz
+  createdById String     @map("created_by") @db.Uuid
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz
+
+  match     Match?       @relation(fields: [matchId], references: [id])
+  createdBy User         @relation(fields: [createdById], references: [id])
+  options   PollOption[]
+
+  @@map("polls")
+}
+
+model PollOption {
+  id        String @id @default(uuid()) @db.Uuid
+  pollId    String @map("poll_id") @db.Uuid
+  label     String @db.VarChar(150)
+  sortOrder Int    @map("sort_order") @db.SmallInt
+  voteCount Int    @default(0) @map("vote_count")
+
+  poll  Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  votes PollVote[]
+
+  @@unique([pollId, id])
+  @@map("poll_options")
+}
+
+model PollVote {
+  pollId    String   @map("poll_id") @db.Uuid
+  optionId  String   @map("option_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  // Composite FK: the chosen option must belong to the same poll
+  option PollOption @relation(fields: [pollId, optionId], references: [pollId, id], onDelete: Cascade)
+  user   User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([pollId, userId])
+  @@map("poll_votes")
+}
+
+model Quiz {
+  id      String @id @default(uuid()) @db.Uuid
+  storyId String @unique @map("story_id") @db.Uuid
+
+  story     Story          @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  questions QuizQuestion[]
+  attempts  QuizAttempt[]
+
+  @@map("quizzes")
+}
+
+model QuizQuestion {
+  id        String @id @default(uuid()) @db.Uuid
+  quizId    String @map("quiz_id") @db.Uuid
+  prompt    String @db.VarChar(300)
+  sortOrder Int    @map("sort_order") @db.SmallInt
+
+  quiz    Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  options QuizOption[]
+
+  @@map("quiz_questions")
+}
+
+model QuizOption {
+  id         String  @id @default(uuid()) @db.Uuid
+  questionId String  @map("question_id") @db.Uuid
+  label      String  @db.VarChar(200)
+  isCorrect  Boolean @default(false) @map("is_correct")
+
+  question QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@map("quiz_options")
+}
+
+model QuizAttempt {
+  id          String   @id @default(uuid()) @db.Uuid
+  quizId      String   @map("quiz_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  score       Int      @db.SmallInt
+  total       Int      @db.SmallInt
+  submittedAt DateTime @default(now()) @map("submitted_at") @db.Timestamptz
+
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([quizId, userId])
+  @@map("quiz_attempts")
+}
+
+// ===================== Moderation =====================
+model Report {
+  id         String       @id @default(uuid()) @db.Uuid
+  reporterId String       @map("reporter_id") @db.Uuid
+  commentId  String?      @map("comment_id") @db.Uuid
+  reviewId   String?      @map("review_id") @db.Uuid
+  reason     ReportReason
+  note       String?      @db.VarChar(500)
+  status     ReportStatus @default(PENDING)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz
+
+  reporter User                @relation("ReportReporter", fields: [reporterId], references: [id])
+  comment  Comment?            @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  review   VenueReview?        @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  decision ModerationDecision?
+
+  @@index([status, createdAt], map: "idx_reports_queue")
+  @@map("reports")
+}
+
+model ModerationDecision {
+  id          String           @id @default(uuid()) @db.Uuid
+  reportId    String           @unique @map("report_id") @db.Uuid
+  moderatorId String           @map("moderator_id") @db.Uuid
+  action      ModerationAction
+  note        String?          @db.VarChar(500)
+  decidedAt   DateTime         @default(now()) @map("decided_at") @db.Timestamptz
+
+  report    Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  moderator User   @relation("DecisionModerator", fields: [moderatorId], references: [id])
+
+  @@map("moderation_decisions")
+}

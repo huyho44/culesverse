@@ -1,0 +1,25 @@
+# Local development database for the CulesVerse backend.
+# Start:  docker compose up -d
+# Stop:   docker compose down        (data is kept in the "pgdata" volume)
+# Reset:  docker compose down -v     (deletes all local data)
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: culesverse-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: culesverse
+      POSTGRES_PASSWORD: culesverse_dev
+      POSTGRES_DB: culesverse
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U culesverse -d culesverse"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
