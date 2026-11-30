@@ -1,10 +1,12 @@
 import { Controller, Get, HttpStatus } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { Public } from '../common/auth/decorators.js';
 import { AppException } from '../common/errors/app.exception.js';
 import { ErrorCode } from '../common/errors/error-codes.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 @ApiTags('Health')
+@Public() // deployment checks call this without signing in
 @Controller('health')
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
