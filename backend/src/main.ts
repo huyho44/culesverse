@@ -1,36 +1,15 @@
-import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
-import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
-import { requestIdMiddleware } from './common/middleware/request-id.middleware.js';
-import { validationExceptionFactory } from './common/validation/validation-exception.factory.js';
+import { configureApp } from './app.setup.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const config = app.get(ConfigService);
 
-  // Every request gets an id, returned in X-Request-Id and in error bodies
-  app.use(requestIdMiddleware);
-
-  // All endpoints live under /api/v1 (Section 5.2: base URL)
-  app.setGlobalPrefix('api/v1');
-
-  // DTO validation for every request body and query string
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true, // strip fields that the DTO does not declare
-      forbidNonWhitelisted: true, // ...and reject the request if any were sent
-      transform: true, // "20" in a query string becomes the number 20
-      exceptionFactory: validationExceptionFactory,
-    }),
-  );
-
-  // One error format for the whole API
-  app.useGlobalFilters(new AllExceptionsFilter());
-
-  app.enableShutdownHooks();
+  // Prefix, validation, error format, request ids: shared with the e2e tests
+  configureApp(app);
 
   // Interactive API documentation at /api/docs (not exposed in production)
   if (config.get<string>('NODE_ENV') !== 'production') {

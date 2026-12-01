@@ -1,126 +1,163 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# CulesVerse – Backend
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+REST API of **CulesVerse**, an FC Barcelona fan app (HCMUT · Mobile Application Development · CC02 · Group 13).
+It serves sourced club news and history, fixtures with statistics and highlights, venue and watch-party
+suggestions, match discussions, polls, daily story quizzes, reporting/moderation and content administration.
+The Android client consumes this API.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+|               |                                                                              |
+| ------------- | ---------------------------------------------------------------------------- |
+| Framework     | NestJS 12 (TypeScript, strict, ESM)                                          |
+| Database      | PostgreSQL 16 (Docker) with Prisma 6                                         |
+| Auth          | JWT access token (HS256, 15 min) + rotating opaque refresh token (30 days)   |
+| Football data | API-Football v3, behind a `FootballProvider` interface, synced on a schedule |
+| Tests         | Vitest: unit tests + end-to-end tests against a real database                |
+| API docs      | Swagger UI at `/api/docs` (not exposed in production)                        |
 
-## Description
+The API follows Section 5.2 of the A01 report: base path `/api/v1`, one error format
+`{ "error": { "code", "message", "details"? }, "requestId" }`, cursor pagination `{ items, nextCursor }`,
+ISO 8601 UTC timestamps, and `null` (never 0) for values that were not supplied.
+Differences from the A01 design are listed in [docs/design-changes.md](docs/design-changes.md).
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+---
 
-## Project setup
+## 1. Requirements
 
-```bash
-$ npm install
+- **Node.js 24** (`node -v`) and npm
+- **Docker Desktop** (for PostgreSQL)
+- Optional: an [API-Football](https://www.api-football.com/) key, only for importing real fixtures
+
+## 2. Run it locally (development)
+
+All commands run in this `backend/` folder (PowerShell or any shell).
+
+```powershell
+# 1. Start PostgreSQL (container "culesverse-db", host port 5434)
+docker compose up -d
+
+# 2. Configuration: copy the example and fill in the secrets
+Copy-Item .env.example .env      # macOS/Linux: cp .env.example .env
 ```
 
-## Compile and run the project
+Edit `.env`:
 
-```bash
-# development
-$ npm run start
+| Variable              | What to put                                                                                                                   |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `JWT_ACCESS_SECRET`   | a random string of at least 32 characters, e.g. `node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"` |
+| `SEED_ADMIN_PASSWORD` | the password of the seeded staff and fan accounts (at least 8 characters)                                                     |
+| `FOOTBALL_API_KEY`    | optional; leave empty to work with seed data only                                                                             |
+| `FOOTBALL_SEASON`     | `2024` on the free API-Football plan (it only serves 2022–2024)                                                               |
+| `SYNC_ENABLED`        | keep `false` in development (every scheduled run spends provider quota)                                                       |
 
-# watch mode
-$ npm run start:dev
+```powershell
+# 3. Install, create the tables, generate the Prisma client, load demo data
+npm ci
+npx prisma migrate deploy
+npx prisma generate
+npx prisma db seed
 
-# production mode
-$ npm run start:prod
+# 4. Start the API in watch mode
+npm run start:dev
 ```
 
-## Run tests
+Open **http://localhost:3000/api/docs** (Swagger) or check **http://localhost:3000/api/v1/health**.
 
-```bash
-# unit tests
-$ npm run test
+### Demo accounts (created by the seed)
 
-# e2e tests
-$ npm run test:e2e
+All use the password from `SEED_ADMIN_PASSWORD`.
 
-# test coverage
-$ npm run test:cov
+| Email                                       | Role      | Use it to                                         |
+| ------------------------------------------- | --------- | ------------------------------------------------- |
+| `admin@culesverse.local`                    | ADMIN     | manage content (`/admin/...`), run the match sync |
+| `moderator@culesverse.local`                | MODERATOR | review reports (`/moderation/...`)                |
+| `fan1@culesverse.local`, `fan2@…`, `fan3@…` | USER      | comment, vote, review, attend watch parties       |
+
+In Swagger: call `POST /api/v1/auth/login`, copy `accessToken`, click **Authorize**.
+
+### Real fixtures from API-Football (optional)
+
+With `FOOTBALL_API_KEY` set, sign in as admin and call (each costs provider quota):
+
+| Endpoint                                    | Effect                                               | Requests          |
+| ------------------------------------------- | ---------------------------------------------------- | ----------------- |
+| `POST /api/v1/admin/sync/fixtures`          | imports FC Barcelona's fixtures of `FOOTBALL_SEASON` | 1                 |
+| `POST /api/v1/admin/sync/standings`         | imports the tables of those competitions             | 1 per competition |
+| `POST /api/v1/admin/sync/matches/{matchId}` | statistics, events and lineups of one match          | 1                 |
+
+With `SYNC_ENABLED=true` the same jobs run on a schedule: fixtures every 6 hours, live and
+just-finished matches every 15 minutes, standings daily at 05:30 (Vietnam time).
+
+## 3. Run the whole backend in Docker
+
+```powershell
+docker compose --profile app up -d --build
 ```
 
-## Deployment
+This builds the API image (`Dockerfile`), starts it next to the database, applies pending migrations and
+serves the API on port 3000 (`API_PORT=3100` changes the host port). Seed demo data with
+`docker compose exec api node prisma/seed.ts`. Stop with `docker compose --profile app down`.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+## 4. Tests
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+```powershell
+npm test            # unit tests (pure business rules), no database needed
+npm run test:e2e    # end-to-end tests: real app + PostgreSQL, over HTTP
+npm run lint        # oxlint (type-aware)
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+- **Unit tests** sit next to the code (`src/**/*.spec.ts`): grading quizzes, poll lifecycle, rating rounding,
+  statistic mapping, sync rules, validation of request bodies...
+- **End-to-end tests** (`test/*.e2e-spec.ts`) run against their own database `culesverse_test`
+  (created and migrated automatically; override with `TEST_DATABASE_URL`). The development data is never touched.
+  Test names start with the requirement they check (e.g. `FR-13 AC: registering twice counts once`).
+- [docs/acceptance-tests.md](docs/acceptance-tests.md) maps every acceptance criterion to its automated test
+  or to a manual check.
 
-## Observability
+## 5. Project structure
 
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-This project is already instrumented. To connect it, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
-
-```bash
-$ npx @nestjs/observe link
+```
+src/
+  app.module.ts, app.setup.ts, main.ts   root module; prefix, validation, error format (shared with tests)
+  common/        auth guards & decorators, errors, pagination, validation, admin helpers
+  config/        environment validation (the server refuses to start with a bad .env)
+  identity/      register, login, refresh, logout, profile                  FR-15, FR-16
+  content/       news, history, club, daily stories (+ admin)                FR-01..03, FR-22, FR-25, FR-27
+  match/         fixtures, match centre, standings, highlights (+ admin)     FR-04..09, FR-25
+    sync/        FootballProvider, API-Football adapter, scheduled sync      Phase 7
+  venue/         venues, reviews, watch parties, attendance (+ admin)        FR-10..14, FR-26
+  community/     discussions, comments, polls, quiz attempts (+ admin polls) FR-17..22, FR-27
+  moderation/    reports, moderator queue, decisions                        FR-23, FR-24
+prisma/          schema.prisma, migrations/, seed.ts
+test/            end-to-end tests and their helpers
+docs/            design changes, acceptance test mapping
 ```
 
-It writes the app key and secret into `.env` and makes every `nest start` script (`start`, `start:dev`, `start:debug`) load it. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
+Each module owns its tables. Moderation does not write comments or reviews itself: it calls the services
+exported by the Community and Venue modules (report Table 4.5.1).
 
-Or do it by hand: create an application and an API key at [observe.nestjs.com](https://observe.nestjs.com), and set the pair as `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment the app runs in.
+### Working with the database
 
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
+- After pulling: `npx prisma migrate deploy` then `npx prisma generate`.
+- Changing the schema: edit `prisma/schema.prisma`, run `npx prisma migrate dev --name <change>`,
+  commit the schema and the new migration folder. Never edit a committed migration.
 
-## Resources
+## 6. Security notes
 
-Check out a few resources that may come in handy when working with NestJS:
+- No secret is committed: `.env` is ignored by Git and by the Docker build; `.env.example` has empty values.
+- Passwords are hashed with bcrypt (12 rounds); refresh tokens are stored as SHA-256 hashes, rotated on
+  every use, and a reused token revokes all sessions. Five failed sign-ins in 15 minutes return 429.
+- Every route requires a valid token unless marked public; roles are checked on the server for every
+  moderation and administration request (NFR-06).
+- The football provider key stays on the server; only the backend calls API-Football (NFR-05).
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+## 7. Use of AI tools
 
-## Support
+This backend was developed with the help of an AI coding assistant, **Claude (Anthropic) in Claude Code**.
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+- **What the assistant did:** proposed the implementation of each phase (modules, services, DTOs,
+  database queries, seed data, the sync job, Dockerfile), wrote unit and end-to-end tests, ran them, and
+  explained the code, the design choices and the spec deviations.
+- **What the team did:** wrote the requirements and the design (A01 report: FRs, API contracts, database
+  schema), decided the scope and the behaviour where the spec was open, reviewed every change, ran the
+  tests and the Swagger checks, and made every commit.
+- The team is responsible for the submitted code and is able to explain every part of it.

@@ -1,7 +1,11 @@
-# Local development database for the CulesVerse backend.
-# Start:  docker compose up -d
-# Stop:   docker compose down        (data is kept in the "pgdata" volume)
-# Reset:  docker compose down -v     (deletes all local data)
+# CulesVerse backend with Docker.
+#
+# Development (database only, the API runs with `npm run start:dev`):
+#   docker compose up -d
+# Whole backend in containers (database + API built from the Dockerfile):
+#   docker compose --profile app up -d --build
+# Stop:   docker compose --profile app down        (data is kept in the "pgdata" volume)
+# Reset:  docker compose --profile app down -v     (deletes all local data)
 services:
   db:
     image: postgres:16-alpine
@@ -20,6 +24,24 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  api:
+    # Only started with --profile app, so `docker compose up -d` keeps starting the database alone
+    profiles: ['app']
+    build: .
+    container_name: culesverse-api
+    restart: unless-stopped
+    # JWT secret, football API key, SYNC_ENABLED... from your .env (copied from .env.example)
+    env_file: .env
+    environment:
+      # Inside the Docker network the database is "db:5432", not localhost:5434
+      DATABASE_URL: postgresql://culesverse:culesverse_dev@db:5432/culesverse?schema=public
+      PORT: 3000
+    ports:
+      - '${API_PORT:-3000}:3000'
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   pgdata:

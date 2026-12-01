@@ -1,0 +1,12 @@
+# Keep the build context small and never bake secrets into the image
+node_modules
+dist
+coverage
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+test
+.claude
+.git
+*.log

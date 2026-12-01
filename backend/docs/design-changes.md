@@ -1,0 +1,81 @@
+# Design changes since A01
+
+The backend is implemented against the A01 report (Chapter 2 requirements, Section 5.1 database,
+Section 5.2 API). This log lists every place where the implementation differs from, or adds to, that design,
+with the reason. Items marked **[spec gap]** fill in behaviour the report left open.
+
+## 1. Database schema
+
+| # | Change | Reason |
+|---|---|---|
+| D-01 | New column `matches.details_synced_at timestamptz NULL` (migration `20261201091119_match_details_synced_at`) | The sync job must know whether a match's statistics/events/lineups were fetched after the final whistle, so it fetches each finished match once more and then stops (provider quota: 100 requests/day). |
+| D-02 | New column `quiz_questions.explanation varchar(500) NULL` (migration `20261201092553_quiz_question_explanation`) | FR-22 returns "any supplied explanations" with the score; the A01 schema had no place to store them. |
+| D-03 | Competition `provider_ref` is `"<league id>:<season>"` | One row per competition per season, so standings of different seasons never mix. |
+
+`docs/schema.sql` and report Section 5.1.2 should be updated with D-01 and D-02.
+
+## 2. API additions (not in the endpoint catalog, Table 5.2.2)
+
+| # | Endpoint / field | Reason |
+|---|---|---|
+| A-01 | `GET /admin/{news,history,stories,highlights,venues,watch-parties,polls}?status=` | The catalog only has POST/PATCH, so the admin app could not find drafts again to edit and publish them (FR-25..27). Administrators only. |
+| A-02 | `POST /admin/sync/{fixtures,details,standings,matches/:id}` | Run the match sync on demand (first import, demo) instead of waiting for the schedule. Administrators only. |
+| A-03 | `GET /venues/{id}` → `myReview` | Per-user field (convention 5.2.1): tells the app whether to offer "write" (POST) or "edit" (PATCH /reviews/{id}). |
+| A-04 | `GET /watch-parties/{id}` → `attending`, `hasStarted`, `cancelled` | `attending` is the caller's state (null for guests); `hasStarted` drives the attend button (C-05 `PARTY_STARTED`); `cancelled` implements FR-26 "registered users see it marked as cancelled". |
+| A-05 | `GET /stories/*` → `myAttempt.review` (correct option + explanation per question) | Only for users who already took the quiz, so they can review it after reopening the app (one attempt per user). Nothing is revealed before an attempt. |
+| A-06 | `GET /discussions/{id}/comments` → `discussion` block next to `items` | The catalog has no `GET /discussions/{id}`; the app needs the title and `isOpen` to show or hide the composer. |
+| A-07 | `GET /matches/{id}` → `highlightCount`, `watchPartyCount`, `stadium` | Catalog: "match details with discussionId and counts of highlights and watch parties". Counts equal what the corresponding lists return. |
+| A-08 | C-09 response → `alsoResolvedReportIds` | Shows which other pending reports on the same target the decision resolved (additive field). |
+| A-09 | `GET /polls` items → `resultsVisible` | Makes explicit why `voteCount`/`totalVotes` are null before voting (FR-21). |
+
+## 3. Behaviour decisions
+
+### Content
+- **[spec gap]** `GET /history` returns `{ items, nextCursor: null }` in one page: history has tens of rows.
+- **[spec gap]** "Today's story" is the newest published story whose `publishDate` ≤ today in **Vietnam time (UTC+7)**; future stories stay hidden until their day.
+- News with a null `publisher` or `publishedAt` (allowed by 5.1.2) are still listed, after the dated ones (NFR-04 "unavailable" state).
+
+### Match
+- **[spec gap]** Tabs: `POSTPONED` is listed under *upcoming*, `CANCELLED` under *completed* (with a null score).
+- **[spec gap]** Events and lineups use the C-03 shape `{ matchId, available, … }` so the app can show "unavailable" (FR-08); highlights use the list shape `{ items, nextCursor: null }`.
+- Statistics: `available: false` before kick-off, and also when the provider supplied none.
+- A competition whose standings come back empty from the provider (cups) is marked `has_standings = false` automatically.
+
+### Venues and watch parties
+- **[spec gap]** Venues are ordered by name; with `matchId`, venues screening that match come first (C-04). The app re-orders by distance on the device.
+- **[spec gap]** `nextScreening` prefers the party for the selected match.
+- Watch-party `capacity` is shown but not enforced: FR-13 says registration is a non-binding intention, and C-05 has no "full" error.
+- FR-14 says a later submission "replaces the earlier one"; per C-06 a second POST returns `409 ALREADY_REVIEWED` and the user edits with `PATCH /reviews/{id}` (team decision recorded in A01 notes).
+- A review hidden by a moderator can be neither edited (404) nor replaced (409).
+
+### Community
+- **[spec gap]** Replies are one level deep: the parent must be a visible top-level comment of the same discussion (400 `INVALID_PARENT`).
+- **[spec gap]** A deleted or hidden top-level comment stays as a placeholder (`content: null`, `author: null`) only if it still has visible replies.
+- **[spec gap]** Reusing a `clientRequestId` in another discussion returns `409 CONFLICT` instead of silently ignoring the new comment.
+- **[spec gap]** Editing a comment in a closed discussion returns `409 DISCUSSION_CLOSED`; deleting is always allowed. `DELETE /comments/{id}` returns 204 and is idempotent.
+- A repeated vote (same or another option) returns `409 ALREADY_VOTED`. An `OPEN` poll whose `closesAt` has passed is treated as `CLOSED` everywhere.
+- One quiz attempt per user (`409 ALREADY_ATTEMPTED`); scoring is done on the server.
+
+### Moderation
+- Moderation routes accept the **MODERATOR** role only (catalog "Access: Moderator", NFR-06); administrators get 403.
+- A decision (HIDE or DISMISS) also resolves the other pending reports on the same target, each with its own decision row.
+- Reporting content that is hidden, deleted or missing returns 404 (C-08 "must be visible to the reporter").
+
+### Administration
+- Every created item starts as `DRAFT`; `PATCH {"status"}` publishes or withdraws it. Nothing is deleted.
+- The required "source" of a news item (FR-25) is its `publisher`.
+- Polls go `DRAFT → OPEN → CLOSED` only; options can change only while `DRAFT`; a closed poll is frozen (FR-27 "retains its results").
+- A quiz cannot be replaced or removed once someone has taken it (409).
+- A watch party's `startsAt` and a poll's `closesAt` must be in the future.
+
+### Identity
+- Five failed sign-ins for an email within 15 minutes return `429 RATE_LIMITED` (team decision).
+
+## 4. Technical
+
+| # | Change | Reason |
+|---|---|---|
+| T-01 | NestJS **12** (ESM) with **Vitest**, instead of NestJS 11 with Jest | The project was scaffolded with the current Nest CLI. |
+| T-02 | Football data from **API-Football**; development uses season **2024** | The free plan only serves 2022–2024 (report Table 4.4.1 to be updated). The provider sits behind `FootballProvider`, so another source can replace it. |
+| T-03 | Scheduled sync off by default (`SYNC_ENABLED=false`) | Protects the 100 requests/day quota while developers restart the server. |
+| T-04 | `prisma` CLI is a runtime dependency | The Docker container applies pending migrations at start-up (`prisma migrate deploy`). |

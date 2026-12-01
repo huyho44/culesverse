@@ -1,0 +1,285 @@
+import { MatchStatus, UserRole } from '@prisma/client';
+import { api, createTestApp, resetDatabase, TestApp } from './support/app.js';
+import { Factory, hoursFromNow } from './support/factory.js';
+
+/** FR-25 to FR-27 content management, NFR-06 administrator role. */
+describe('Administration (e2e)', () => {
+  let app: TestApp;
+  let f: Factory;
+  let admin: Awaited<ReturnType<Factory['user']>>;
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    await resetDatabase(app);
+    f = new Factory(app);
+    admin = await f.user(UserRole.ADMIN);
+  });
+  afterAll(() => app.close());
+
+  const as = () => api(app, admin.token);
+
+  it('NFR-06: members and moderators cannot manage content; nothing is stored', async () => {
+    const [member, moderator] = [
+      await f.user(),
+      await f.user(UserRole.MODERATOR),
+    ];
+    for (const token of [member.token, moderator.token]) {
+      await api(app, token)
+        .post('/admin/news')
+        .send({ title: 'x', publisher: 'y' })
+        .expect(403);
+      await api(app, token).get('/admin/news').expect(403);
+    }
+    expect(await f.db.newsItem.count()).toBe(0);
+  });
+
+  describe('FR-25 news, history, highlights', () => {
+    it('AC: an item needs a title and source; it is public only once published; withdrawing removes it', async () => {
+      await as().post('/admin/news').send({ title: 'No source' }).expect(400);
+
+      const draft = await as()
+        .post('/admin/news')
+        .send({ title: 'Pedri renews', publisher: 'FC Barcelona' })
+        .expect(201);
+      expect(draft.body.status).toBe('DRAFT');
+      await api(app).get(`/news/${draft.body.id}`).expect(404);
+
+      await as()
+        .patch(`/admin/news/${draft.body.id}`)
+        .send({ status: 'PUBLISHED', isOfficial: true })
+        .expect(200);
+      const feed = await api(app).get('/news').expect(200);
+      expect(feed.body.items[0]).toMatchObject({
+        id: draft.body.id,
+        isOfficial: true,
+        publishedAt: expect.any(String),
+      });
+
+      await as()
+        .patch(`/admin/news/${draft.body.id}`)
+        .send({ status: 'WITHDRAWN' })
+        .expect(200);
+      await api(app).get(`/news/${draft.body.id}`).expect(404);
+    });
+
+    it('AC: match content must reference an existing match', async () => {
+      const res = await as()
+        .post('/admin/highlights')
+        .send({
+          matchId: '00000000-0000-4000-8000-000000000000',
+          title: 'x',
+          sourceName: 'y',
+          videoUrl: 'https://example.com/v',
+        })
+        .expect(400);
+      expect(res.body.error.details).toEqual([
+        { field: 'matchId', issue: 'NOT_FOUND' },
+      ]);
+    });
+
+    it('AC: a published highlight appears on its match page', async () => {
+      const match = await f.match({
+        status: MatchStatus.FINISHED,
+        kickoffAt: hoursFromNow(-24),
+      });
+      const h = await as()
+        .post('/admin/highlights')
+        .send({
+          matchId: match.id,
+          title: 'All goals',
+          sourceName: 'LaLiga',
+          videoUrl: 'https://example.com/v',
+        })
+        .expect(201);
+      await as()
+        .patch(`/admin/highlights/${h.body.id}`)
+        .send({ status: 'PUBLISHED' })
+        .expect(200);
+      const res = await api(app)
+        .get(`/matches/${match.id}/highlights`)
+        .expect(200);
+      expect(res.body.items.map((i: { title: string }) => i.title)).toEqual([
+        'All goals',
+      ]);
+    });
+
+    it('drafts are listed for the administrator only', async () => {
+      await as()
+        .post('/admin/history')
+        .send({ category: 'TROPHY', title: 'Draft trophy', description: 'x' })
+        .expect(201);
+      const res = await as().get('/admin/history?status=DRAFT').expect(200);
+      expect(res.body.items.map((i: { title: string }) => i.title)).toEqual([
+        'Draft trophy',
+      ]);
+      expect((await api(app).get('/history').expect(200)).body.items).toEqual(
+        [],
+      );
+    });
+  });
+
+  describe('FR-26 venues and watch parties', () => {
+    it('AC: a venue with name, city and address can be published and is then browsable', async () => {
+      await as()
+        .post('/admin/venues')
+        .send({
+          name: 'No address',
+          city: 'Hanoi',
+          latitude: 21,
+          longitude: 105,
+        })
+        .expect(400);
+      const v = await as()
+        .post('/admin/venues')
+        .send({
+          name: 'Culé House',
+          address: '1 Hang Bai',
+          city: 'Hanoi',
+          latitude: 21.03,
+          longitude: 105.85,
+        })
+        .expect(201);
+      expect(
+        (await api(app).get('/venues?city=Hanoi').expect(200)).body.items,
+      ).toEqual([]);
+      await as()
+        .patch(`/admin/venues/${v.body.id}`)
+        .send({ status: 'PUBLISHED' })
+        .expect(200);
+      expect(
+        (await api(app).get('/venues?city=Hanoi').expect(200)).body.items[0].id,
+      ).toBe(v.body.id);
+    });
+
+    it('AC: a watch party must reference an existing match and venue', async () => {
+      const venue = await f.venue(admin.id);
+      const res = await as()
+        .post('/admin/watch-parties')
+        .send({
+          venueId: venue.id,
+          matchId: '00000000-0000-4000-8000-000000000000',
+          title: 'x',
+          startsAt: hoursFromNow(24).toISOString(),
+        })
+        .expect(400);
+      expect(res.body.error.details).toEqual([
+        { field: 'matchId', issue: 'NOT_FOUND' },
+      ]);
+    });
+
+    it('AC: withdrawing removes a party from browsing; registered users see it as cancelled', async () => {
+      const venue = await f.venue(admin.id);
+      const match = await f.match();
+      const p = await as()
+        .post('/admin/watch-parties')
+        .send({
+          venueId: venue.id,
+          matchId: match.id,
+          title: 'Watch together',
+          startsAt: hoursFromNow(24).toISOString(),
+        })
+        .expect(201);
+      await as()
+        .patch(`/admin/watch-parties/${p.body.id}`)
+        .send({ status: 'PUBLISHED' })
+        .expect(200);
+      const fan = await f.user();
+      await api(app, fan.token)
+        .put(`/watch-parties/${p.body.id}/attendance`)
+        .expect(200);
+
+      await as()
+        .patch(`/admin/watch-parties/${p.body.id}`)
+        .send({ status: 'WITHDRAWN' })
+        .expect(200);
+      const list = await api(app).get('/watch-parties').expect(200);
+      expect(
+        list.body.items.some((i: { id: string }) => i.id === p.body.id),
+      ).toBe(false);
+      const seen = await api(app, fan.token)
+        .get(`/watch-parties/${p.body.id}`)
+        .expect(200);
+      expect(seen.body.cancelled).toBe(true);
+      await api(app).get(`/watch-parties/${p.body.id}`).expect(404);
+    });
+  });
+
+  describe('FR-27 polls, stories and quizzes', () => {
+    it('AC: a poll needs at least two options; it can be opened and closed, keeping its results', async () => {
+      await as()
+        .post('/admin/polls')
+        .send({ question: 'One option?', options: ['Only'] })
+        .expect(400);
+      const poll = await as()
+        .post('/admin/polls')
+        .send({ question: 'Best kit?', options: ['Home', 'Away'] })
+        .expect(201);
+      await as()
+        .patch(`/admin/polls/${poll.body.id}`)
+        .send({ status: 'OPEN' })
+        .expect(200);
+
+      const fan = await f.user();
+      await api(app, fan.token)
+        .post(`/polls/${poll.body.id}/votes`)
+        .send({ optionId: poll.body.options[0].id })
+        .expect(201);
+
+      const closed = await as()
+        .patch(`/admin/polls/${poll.body.id}`)
+        .send({ status: 'CLOSED' })
+        .expect(200);
+      expect(
+        closed.body.options.map((o: { voteCount: number }) => o.voteCount),
+      ).toEqual([1, 0]);
+      const late = await f.user();
+      await api(app, late.token)
+        .post(`/polls/${poll.body.id}/votes`)
+        .send({ optionId: poll.body.options[1].id })
+        .expect(409);
+      await as()
+        .patch(`/admin/polls/${poll.body.id}`)
+        .send({ status: 'OPEN' })
+        .expect(409); // closed stays closed
+    });
+
+    it('AC: a quiz question without a correct answer is rejected; a story can have no quiz', async () => {
+      const day = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+      const bad = await as()
+        .post('/admin/stories')
+        .send({
+          title: 'x',
+          body: 'y',
+          publishDate: day,
+          quiz: {
+            questions: [
+              {
+                prompt: 'Q?',
+                options: [
+                  { label: 'a', isCorrect: false },
+                  { label: 'b', isCorrect: false },
+                ],
+              },
+            ],
+          },
+        })
+        .expect(400);
+      expect(bad.body.error.details).toEqual([
+        { field: 'quiz.questions.0.options', issue: 'ONE_CORRECT_ANSWER' },
+      ]);
+
+      const story = await as()
+        .post('/admin/stories')
+        .send({ title: 'No quiz', body: 'Text', publishDate: day })
+        .expect(201);
+      expect(story.body.quiz).toBeNull();
+      await as()
+        .patch(`/admin/stories/${story.body.id}`)
+        .send({ status: 'PUBLISHED' })
+        .expect(200);
+      expect(
+        (await api(app).get(`/stories/${story.body.id}`).expect(200)).body.quiz,
+      ).toBeNull();
+    });
+  });
+});
