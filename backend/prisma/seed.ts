@@ -961,11 +961,126 @@ async function seedVenues(
   );
 }
 
+// ===================== Community (Phase 5.2) =====================
+
+async function seedCommunity(
+  fans: { id: string }[],
+  match: Record<string, SeededMatch>,
+) {
+  // Match discussions are recreated with the seeded matches; topic discussions belong to the seed.
+  // Comments cascade from discussions.
+  await prisma.discussion.deleteMany({ where: { type: DiscussionType.TOPIC } });
+
+  const [fan1, fan2, fan3] = fans;
+  const now = Date.now();
+  const at = (hoursAgo: number) => new Date(now - hoursAgo * HOUR_MS);
+
+  /** Creates one comment; createdAt = updatedAt unless the comment was edited later. */
+  const comment = (
+    discussionId: string,
+    userId: string,
+    content: string,
+    hoursAgo: number,
+    opts: {
+      parentId?: string;
+      status?: UgcStatus;
+      editedHoursAgo?: number;
+    } = {},
+  ) =>
+    prisma.comment.create({
+      data: {
+        discussionId,
+        userId,
+        content,
+        parentId: opts.parentId ?? null,
+        clientRequestId: crypto.randomUUID(),
+        status: opts.status ?? UgcStatus.VISIBLE,
+        createdAt: at(hoursAgo),
+        updatedAt: at(opts.editedHoursAgo ?? hoursAgo),
+      },
+    });
+
+  // Clásico thread: every visibility case the API must handle.
+  const clasico = await prisma.discussion.findUniqueOrThrow({
+    where: { matchId: match.clasico.id },
+  });
+  const c1 = await comment(clasico.id, fan1.id, 'What a Clásico!', 44);
+  await comment(
+    clasico.id,
+    fan2.id,
+    'Lamine was unreal in stoppage time.',
+    43,
+    { parentId: c1.id },
+  );
+  await comment(clasico.id, fan3.id, 'Hidden reply (insult).', 42, {
+    parentId: c1.id,
+    status: UgcStatus.HIDDEN,
+  });
+  await comment(clasico.id, fan2.id, 'Raphinha penalty was clear.', 40, {
+    editedHoursAgo: 39,
+  });
+  // Deleted by its author but it has a visible reply: shown as a placeholder without text.
+  const c3 = await comment(
+    clasico.id,
+    fan3.id,
+    'Deleted text (must not be shown).',
+    38,
+    { status: UgcStatus.DELETED },
+  );
+  await comment(clasico.id, fan1.id, 'Agreed with the comment above.', 37, {
+    parentId: c3.id,
+  });
+  // Hidden by a moderator and without replies: not listed at all.
+  await comment(clasico.id, fan3.id, 'Hidden comment (spam).', 36, {
+    status: UgcStatus.HIDDEN,
+  });
+  await comment(
+    clasico.id,
+    fan1.id,
+    'See you at the Corner for Villarreal!',
+    30,
+  );
+
+  // The cancelled cup match has a closed discussion: new comments answer 409 DISCUSSION_CLOSED.
+  await prisma.discussion.update({
+    where: { matchId: match['valencia-cup'].id },
+    data: { isOpen: false },
+  });
+
+  // Topic discussions (FR-20)
+  const captain = await prisma.discussion.create({
+    data: {
+      type: DiscussionType.TOPIC,
+      title: 'Who should be the next Barça captain?',
+      createdAt: at(72),
+    },
+  });
+  await comment(captain.id, fan2.id, 'Pedri, no doubt.', 70);
+  await comment(captain.id, fan3.id, 'Araújo leads by example.', 65);
+  await prisma.discussion.create({
+    data: {
+      type: DiscussionType.TOPIC,
+      title: 'Best La Masia graduate ever?',
+      createdAt: at(48),
+    },
+  });
+  const archived = await prisma.discussion.create({
+    data: {
+      type: DiscussionType.TOPIC,
+      title: 'Season review (closed)',
+      isOpen: false,
+      createdAt: at(200),
+    },
+  });
+  await comment(archived.id, fan1.id, 'Great season overall.', 199);
+}
+
 async function main() {
   const { admin, fans } = await seedStaff();
   await seedContent(admin.id);
   const match = await seedMatches(admin.id);
   await seedVenues(admin.id, fans, match);
+  await seedCommunity(fans, match);
   console.log('Seed done.');
 }
 
