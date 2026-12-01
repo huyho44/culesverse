@@ -7,6 +7,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { ContentModule } from './content/content.module.js';
 import { MatchModule } from './match/match.module.js';
 import { VenueModule } from './venue/venue.module.js';
+import { CommunityModule } from './community/community.module.js';
 
 @Module({
   imports: [
@@ -16,7 +17,8 @@ import { VenueModule } from './venue/venue.module.js';
     ContentModule,
     MatchModule,
     VenueModule,
-    // Next phases: CommunityModule, ModerationModule
+    CommunityModule,
+    // Next phases: ModerationModule
   ],
   controllers: [HealthController],
 })
