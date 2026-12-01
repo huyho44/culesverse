@@ -8,6 +8,7 @@ import { ContentModule } from './content/content.module.js';
 import { MatchModule } from './match/match.module.js';
 import { VenueModule } from './venue/venue.module.js';
 import { CommunityModule } from './community/community.module.js';
+import { ModerationModule } from './moderation/moderation.module.js';
 
 @Module({
   imports: [
@@ -18,7 +19,8 @@ import { CommunityModule } from './community/community.module.js';
     MatchModule,
     VenueModule,
     CommunityModule,
-    // Next phases: ModerationModule
+    ModerationModule,
+    // Next phase: admin content management (FR-25..27)
   ],
   controllers: [HealthController],
 })

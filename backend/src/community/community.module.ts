@@ -20,5 +20,7 @@ import { QuizService } from './quiz.service.js';
     QuizController,
   ],
   providers: [DiscussionService, CommentService, PollService, QuizService],
+  // The Moderation module checks and hides comments through CommentService.
+  exports: [CommentService],
 })
 export class CommunityModule {}

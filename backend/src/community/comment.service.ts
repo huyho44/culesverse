@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { UgcStatus } from '@prisma/client';
+import { Prisma, UgcStatus } from '@prisma/client';
 import { AppException } from '../common/errors/app.exception.js';
 import { ErrorCode } from '../common/errors/error-codes.js';
 import { isUniqueViolation } from '../common/errors/prisma-errors.js';
@@ -117,6 +117,27 @@ export class CommentService {
       where: { id: commentId },
       data: { status: UgcStatus.DELETED },
     });
+  }
+
+  // ----- Used by the Moderation module (report Table 4.5.1: "It asks the Community and
+  // ----- Venue modules to hide content"), so Moderation never writes this table itself.
+
+  /** FR-23: only a comment that is visible to users can be reported. */
+  async isReportable(commentId: string): Promise<boolean> {
+    const count = await this.prisma.comment.count({
+      where: { id: commentId, status: UgcStatus.VISIBLE },
+    });
+    return count > 0;
+  }
+
+  /** FR-24 / C-09: hides a comment inside the moderator's transaction. */
+  async hide(tx: Prisma.TransactionClient, commentId: string) {
+    const comment = await tx.comment.update({
+      where: { id: commentId },
+      data: { status: UgcStatus.HIDDEN },
+      select: { status: true },
+    });
+    return comment.status;
   }
 
   private findByRequestId(userId: string, clientRequestId: string) {

@@ -113,4 +113,37 @@ export class ReviewService {
       return toReviewResponse(review, counters);
     });
   }
+
+  // ----- Used by the Moderation module (report Table 4.5.1), which never writes reviews itself.
+
+  /** FR-23: only a visible review of a published venue can be reported. */
+  async isReportable(reviewId: string): Promise<boolean> {
+    const count = await this.prisma.venueReview.count({
+      where: {
+        id: reviewId,
+        status: UgcStatus.VISIBLE,
+        venue: { status: PublishStatus.PUBLISHED },
+      },
+    });
+    return count > 0;
+  }
+
+  /**
+   * FR-24 / C-09 / UF-08: hides a review inside the moderator's transaction and
+   * recalculates the venue's rating, so a hidden review no longer counts.
+   */
+  async hide(tx: Prisma.TransactionClient, reviewId: string) {
+    const { venueId } = await tx.venueReview.findUniqueOrThrow({
+      where: { id: reviewId },
+      select: { venueId: true },
+    });
+    await lockVenue(tx, venueId);
+    const review = await tx.venueReview.update({
+      where: { id: reviewId },
+      data: { status: UgcStatus.HIDDEN },
+      select: { status: true },
+    });
+    await recalculateVenueRating(tx, venueId);
+    return review.status;
+  }
 }

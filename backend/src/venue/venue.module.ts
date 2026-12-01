@@ -16,5 +16,7 @@ import { WatchPartyService } from './watch-party.service.js';
     WatchPartyService,
     AttendanceService,
   ],
+  // The Moderation module checks and hides reviews through ReviewService.
+  exports: [ReviewService],
 })
 export class VenueModule {}
