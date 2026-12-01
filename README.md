@@ -5,6 +5,7 @@ FC Barcelona fan app – HCMUT, Mobile Application Development, class CC02, grou
 | Folder | Content |
 |---|---|
 | [backend/](backend/) | REST API (NestJS, PostgreSQL, Prisma). Setup, tests and Docker: see [backend/README.md](backend/README.md) |
+| [android/](android/) | Android app (Kotlin, Jetpack Compose). Setup: see [android/README.md](android/README.md) |
 
 Quick start of the backend:
 

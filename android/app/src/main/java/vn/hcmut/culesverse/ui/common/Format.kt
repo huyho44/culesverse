@@ -1,0 +1,47 @@
+package vn.hcmut.culesverse.ui.common
+
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+
+// Times are shown in Vietnam time (GMT+7), like the design and the backend's "today".
+private val VN = ZoneId.of("Asia/Ho_Chi_Minh")
+private fun pattern(p: String) = DateTimeFormatter.ofPattern(p, Locale.ENGLISH)
+
+private fun parse(iso: String?): Instant? = iso?.let { runCatching { Instant.parse(it) }.getOrNull() }
+
+/** "21:00" */
+fun formatTime(iso: String?): String = parse(iso)?.atZone(VN)?.format(pattern("HH:mm")) ?: "--:--"
+
+/** "Sat 8 Nov" */
+fun formatDay(iso: String?): String = parse(iso)?.atZone(VN)?.format(pattern("EEE d MMM")) ?: "Date unavailable"
+
+/** "Sat 8 Nov, 21:00 GMT+7" */
+fun formatDateTime(iso: String?): String =
+    parse(iso)?.atZone(VN)?.format(pattern("EEE d MMM, HH:mm 'GMT+7'")) ?: "Date unavailable"
+
+/** "5 Nov 2026" from a timestamp or a "YYYY-MM-DD" date. */
+fun formatDate(value: String?): String {
+    if (value == null) return "Date unavailable"
+    parse(value)?.let { return it.atZone(VN).format(pattern("d MMM yyyy")) }
+    return runCatching { LocalDate.parse(value.take(10)).format(pattern("d MMM yyyy")) }.getOrDefault(value)
+}
+
+/** "12 min ago", "3 h ago", "2 d ago", then the date. */
+fun formatRelative(iso: String?): String {
+    val t = parse(iso) ?: return "Date unavailable"
+    val minutes = ChronoUnit.MINUTES.between(t, Instant.now())
+    return when {
+        minutes < 1 -> "just now"
+        minutes < 60 -> "$minutes min ago"
+        minutes < 24 * 60 -> "${minutes / 60} h ago"
+        minutes < 7 * 24 * 60 -> "${minutes / (24 * 60)} d ago"
+        else -> formatDate(iso)
+    }
+}
+
+/** POSSESSION -> Possession, SHOTS_ON_TARGET -> Shots on target. */
+fun humanize(code: String): String = code.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
