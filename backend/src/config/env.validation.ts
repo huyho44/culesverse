@@ -1,5 +1,16 @@
-import { plainToInstance } from 'class-transformer';
-import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUrl, Min, MinLength, validateSync } from 'class-validator';
+import { plainToInstance, Transform } from 'class-transformer';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUrl,
+  Min,
+  MinLength,
+  validateSync,
+} from 'class-validator';
 
 /**
  * Every environment variable the server needs. The server refuses to start
@@ -18,7 +29,10 @@ class EnvironmentVariables {
   DATABASE_URL!: string;
 
   @IsString()
-  @MinLength(32, { message: 'JWT_ACCESS_SECRET must be at least 32 characters (use: openssl rand -base64 48)' })
+  @MinLength(32, {
+    message:
+      'JWT_ACCESS_SECRET must be at least 32 characters (use: openssl rand -base64 48)',
+  })
   JWT_ACCESS_SECRET!: string;
 
   @IsInt()
@@ -41,13 +55,32 @@ class EnvironmentVariables {
 
   @IsInt()
   FOOTBALL_SEASON: number = 2024;
+
+  /**
+   * Turns the scheduled match sync on (Phase 7). Off by default so that restarting the app
+   * in development never spends the provider quota. Read from the raw string: with implicit
+   * conversion, Boolean("false") would be true.
+   */
+  @Transform(
+    ({ obj }: { obj: Record<string, unknown> }) =>
+      obj.SYNC_ENABLED === 'true' || obj.SYNC_ENABLED === true,
+  )
+  @IsBoolean()
+  SYNC_ENABLED: boolean = false;
 }
 
-export function validateEnv(config: Record<string, unknown>): EnvironmentVariables {
-  const env = plainToInstance(EnvironmentVariables, config, { enableImplicitConversion: true });
+export function validateEnv(
+  config: Record<string, unknown>,
+): EnvironmentVariables {
+  const env = plainToInstance(EnvironmentVariables, config, {
+    enableImplicitConversion: true,
+  });
   const errors = validateSync(env);
   if (errors.length > 0) {
-    const lines = errors.map((e) => `  - ${e.property}: ${Object.values(e.constraints ?? {}).join(', ')}`);
+    const lines = errors.map(
+      (e) =>
+        `  - ${e.property}: ${Object.values(e.constraints ?? {}).join(', ')}`,
+    );
     throw new Error(`Invalid environment variables:\n${lines.join('\n')}`);
   }
   return env;

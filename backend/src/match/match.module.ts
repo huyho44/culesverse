@@ -6,15 +6,32 @@ import { MatchController } from './match.controller.js';
 import { MatchService } from './match.service.js';
 import { StandingsController } from './standings.controller.js';
 import { StandingsService } from './standings.service.js';
+import { AdminSyncController } from './sync/admin-sync.controller.js';
+import { ApiFootballProvider } from './sync/api-football.provider.js';
+import { FOOTBALL_PROVIDER } from './sync/football-provider.js';
+import { MatchSyncScheduler } from './sync/match-sync.scheduler.js';
+import { MatchSyncService } from './sync/match-sync.service.js';
 
-/** Match module: fixtures, match centre sections, standings, and highlight administration. */
+/**
+ * Match module: fixtures, match centre sections, standings, highlight administration,
+ * and the match sync job (Phase 7).
+ */
 @Module({
-  controllers: [MatchController, StandingsController, AdminHighlightController],
+  controllers: [
+    MatchController,
+    StandingsController,
+    AdminHighlightController,
+    AdminSyncController,
+  ],
   providers: [
     MatchService,
     MatchSectionsService,
     StandingsService,
     AdminHighlightService,
+    MatchSyncService,
+    MatchSyncScheduler,
+    // The only line to change to use another data provider (e.g. football-data.org):
+    { provide: FOOTBALL_PROVIDER, useClass: ApiFootballProvider },
   ],
 })
 export class MatchModule {}

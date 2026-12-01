@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import { validateEnv } from './config/env.validation.js';
 import { HealthController } from './health/health.controller.js';
 import { IdentityModule } from './identity/identity.module.js';
@@ -13,6 +14,8 @@ import { ModerationModule } from './moderation/moderation.module.js';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
+    // Cron jobs (match sync, Phase 7); registered once, here in the root module
+    ScheduleModule.forRoot(),
     PrismaModule,
     IdentityModule,
     ContentModule,
