@@ -71,7 +71,8 @@ export class MatchService {
 
   /**
    * FR-05. The detail page also needs entry points to the other sections:
-   * the discussion id and how many published highlights and watch parties exist.
+   * the discussion id, the number of published highlights, and the number of watch parties
+   * that GET /watch-parties?matchId= would list (upcoming, published, at a published venue).
    */
   async get(id: string) {
     const match = await this.prisma.match.findUnique({
@@ -83,7 +84,13 @@ export class MatchService {
         _count: {
           select: {
             highlights: { where: { status: PublishStatus.PUBLISHED } },
-            watchParties: { where: { status: PublishStatus.PUBLISHED } },
+            watchParties: {
+              where: {
+                status: PublishStatus.PUBLISHED,
+                startsAt: { gt: new Date() },
+                venue: { status: PublishStatus.PUBLISHED },
+              },
+            },
           },
         },
       },
