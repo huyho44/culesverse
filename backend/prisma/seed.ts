@@ -8,6 +8,9 @@ import {
   DiscussionType,
   UgcStatus,
   PollStatus,
+  ReportReason,
+  ReportStatus,
+  ModerationAction,
 } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import type { Prisma } from '@prisma/client';
@@ -45,7 +48,7 @@ async function seedStaff() {
       role: UserRole.ADMIN,
     },
   });
-  await prisma.user.upsert({
+  const moderator = await prisma.user.upsert({
     where: { email: 'moderator@culesverse.local' },
     update: { passwordHash, role: UserRole.MODERATOR },
     create: {
@@ -72,7 +75,7 @@ async function seedStaff() {
       }),
     );
   }
-  return { admin, fans };
+  return { admin, moderator, fans };
 }
 
 async function seedContent(adminId: string) {
@@ -1172,13 +1175,98 @@ async function seedPolls(
   await poll('Draft poll (must be hidden)', PollStatus.DRAFT, ['Yes', 'No']);
 }
 
+// ===================== Reports & moderation (Phase 6.1) =====================
+
+async function seedReports(moderatorId: string, fans: { id: string }[]) {
+  // Runs last: it points at comments and reviews created above. Decisions cascade.
+  await prisma.report.deleteMany();
+  const [fan1, fan2, fan3] = fans;
+
+  const commentId = async (content: string) =>
+    (await prisma.comment.findFirstOrThrow({ where: { content } })).id;
+  const reviewId = async (venueName: string, userId: string) =>
+    (
+      await prisma.venueReview.findFirstOrThrow({
+        where: { userId, venue: { name: venueName } },
+      })
+    ).id;
+
+  const penalty = await commentId('Raphinha penalty was clear.');
+  // Pending: two users reported the same comment. Deciding one resolves both (C-09).
+  await prisma.report.create({
+    data: {
+      reporterId: fan1.id,
+      commentId: penalty,
+      reason: ReportReason.ABUSE,
+      note: 'Mocks other fans.',
+    },
+  });
+  await prisma.report.create({
+    data: {
+      reporterId: fan3.id,
+      commentId: penalty,
+      reason: ReportReason.SPAM,
+    },
+  });
+  // Pending: a review.
+  await prisma.report.create({
+    data: {
+      reporterId: fan2.id,
+      reviewId: await reviewId('Blaugrana Corner', fan1.id),
+      reason: ReportReason.MISINFORMATION,
+      note: 'The screen is small.',
+    },
+  });
+
+  // History: already resolved reports with their decisions.
+  const resolved = async (
+    data: Prisma.ReportUncheckedCreateInput,
+    action: ModerationAction,
+  ) =>
+    prisma.report.create({
+      data: {
+        ...data,
+        status:
+          action === ModerationAction.HIDE
+            ? ReportStatus.ACTIONED
+            : ReportStatus.DISMISSED,
+        decision: { create: { moderatorId, action, note: 'Seeded decision.' } },
+      },
+    });
+  await resolved(
+    {
+      reporterId: fan1.id,
+      commentId: await commentId('Hidden comment (spam).'),
+      reason: ReportReason.SPAM,
+    },
+    ModerationAction.HIDE,
+  );
+  await resolved(
+    {
+      reporterId: fan2.id,
+      reviewId: await reviewId('Blaugrana Corner', fan3.id),
+      reason: ReportReason.ABUSE,
+    },
+    ModerationAction.HIDE,
+  );
+  await resolved(
+    {
+      reporterId: fan3.id,
+      commentId: await commentId('What a Clásico!'),
+      reason: ReportReason.OFF_TOPIC,
+    },
+    ModerationAction.DISMISS,
+  );
+}
+
 async function main() {
-  const { admin, fans } = await seedStaff();
+  const { admin, moderator, fans } = await seedStaff();
   await seedContent(admin.id);
   const match = await seedMatches(admin.id);
   await seedVenues(admin.id, fans, match);
   await seedCommunity(fans, match);
   await seedPolls(admin.id, fans, match);
+  await seedReports(moderator.id, fans);
   console.log('Seed done.');
 }
 
