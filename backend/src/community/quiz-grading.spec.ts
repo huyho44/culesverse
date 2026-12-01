@@ -3,6 +3,7 @@ import { gradeQuiz, GradableQuestion } from './quiz-grading.js';
 const questions: GradableQuestion[] = [
   {
     id: 'q1',
+    explanation: 'Founded in 1899 by Joan Gamper.',
     options: [
       { id: 'q1-a', isCorrect: true },
       { id: 'q1-b', isCorrect: false },
@@ -10,6 +11,7 @@ const questions: GradableQuestion[] = [
   },
   {
     id: 'q2',
+    explanation: null, // none supplied
     options: [
       { id: 'q2-a', isCorrect: false },
       { id: 'q2-b', isCorrect: true },
@@ -18,7 +20,7 @@ const questions: GradableQuestion[] = [
 ];
 
 describe('gradeQuiz (FR-22)', () => {
-  it('scores each correct answer and reveals the correct option', () => {
+  it('scores each answer and returns the correct option and any explanation', () => {
     const outcome = gradeQuiz(questions, [
       { questionId: 'q1', optionId: 'q1-a' },
       { questionId: 'q2', optionId: 'q2-a' },
@@ -33,12 +35,14 @@ describe('gradeQuiz (FR-22)', () => {
           selectedOptionId: 'q1-a',
           correctOptionId: 'q1-a',
           isCorrect: true,
+          explanation: 'Founded in 1899 by Joan Gamper.',
         },
         {
           questionId: 'q2',
           selectedOptionId: 'q2-a',
           correctOptionId: 'q2-b',
           isCorrect: false,
+          explanation: null,
         },
       ],
     });

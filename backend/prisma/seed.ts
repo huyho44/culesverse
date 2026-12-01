@@ -222,6 +222,9 @@ async function seedContent(adminId: string) {
               create: [1, 2, 3].map((n) => ({
                 prompt: `Question ${n} about "${s.title}"?`,
                 sortOrder: n,
+                // FR-22 explanations; question 3 has none, to test the null case
+                explanation:
+                  n === 3 ? null : `Why answer ${n} is correct, explained.`,
                 options: {
                   create: [
                     { label: 'Correct answer', isCorrect: true },
