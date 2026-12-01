@@ -122,8 +122,13 @@ export class VenueService {
     };
   }
 
-  /** FR-11: details, coordinates for directions, and the scheduled screenings. */
-  async get(venueId: string) {
+  /**
+   * FR-11: details, coordinates for directions, and the scheduled screenings.
+   * For a signed-in caller, "myReview" tells the app whether to offer "Write a review" (POST)
+   * or "Edit your review" (PATCH /reviews/:id). It is null for guests and users without a review;
+   * a review hidden by a moderator is returned with status HIDDEN so the app can explain it.
+   */
+  async get(venueId: string, userId?: string) {
     const venue = await this.prisma.venue.findFirst({
       where: { id: venueId, status: PublishStatus.PUBLISHED },
       include: {
@@ -142,6 +147,19 @@ export class VenueService {
       },
     });
     if (!venue) throw AppException.notFound('Venue');
+
+    const myReview = userId
+      ? await this.prisma.venueReview.findUnique({
+          where: { venueId_userId: { venueId, userId } },
+          select: {
+            id: true,
+            rating: true,
+            content: true,
+            status: true,
+            createdAt: true,
+          },
+        })
+      : null;
 
     return {
       id: venue.id,
@@ -164,6 +182,7 @@ export class VenueService {
         attendeeCount: p.attendeeCount,
         match: toMatchSummary(p.match),
       })),
+      myReview,
     };
   }
 

@@ -1,36 +1,70 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
-import { Public } from '../common/auth/decorators.js';
+import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
+import type { AuthUser } from '../common/auth/auth-user.js';
+import { CurrentUser, Public } from '../common/auth/decorators.js';
 import { PaginationQueryDto } from '../common/pagination/pagination.js';
 import { ParseIdPipe } from '../common/validation/parse-id.pipe.js';
 import { VenueListQueryDto } from './dto/venue-list-query.dto.js';
+import { CreateReviewDto } from './dto/review.dto.js';
+import { ReviewService } from './review.service.js';
 import { VenueService } from './venue.service.js';
 
-/** Venue discovery (read side). Submitting reviews comes in Phase 5. */
+/**
+ * Venues and their reviews.
+ * @Public() is set per route, NOT on the class: a class-level @Public() would also make
+ * the POST below public, because the guard falls back to the class when a method has none.
+ */
 @ApiTags('Venues')
-@Public()
+@ApiBearerAuth()
 @Controller('venues')
 export class VenueController {
-  constructor(private readonly venues: VenueService) {}
+  constructor(
+    private readonly venues: VenueService,
+    private readonly reviewsService: ReviewService,
+  ) {}
 
   /** GET /api/v1/venues?city=...&matchId=... -> { items, nextCursor }  (C-04) */
+  @Public()
   @Get()
   list(@Query() query: VenueListQueryDto) {
     return this.venues.list(query);
   }
 
-  /** GET /api/v1/venues/:venueId */
+  /** GET /api/v1/venues/:venueId  (a signed-in caller also gets "myReview") */
+  @Public()
   @Get(':venueId')
-  get(@Param('venueId', ParseIdPipe) venueId: string) {
-    return this.venues.get(venueId);
+  get(
+    @Param('venueId', ParseIdPipe) venueId: string,
+    @CurrentUser() user?: AuthUser,
+  ) {
+    return this.venues.get(venueId, user?.id);
   }
 
   /** GET /api/v1/venues/:venueId/reviews -> { items, nextCursor } */
+  @Public()
   @Get(':venueId/reviews')
   reviews(
     @Param('venueId', ParseIdPipe) venueId: string,
     @Query() query: PaginationQueryDto,
   ) {
     return this.venues.reviews(venueId, query);
+  }
+
+  /**
+   * POST /api/v1/venues/:venueId/reviews -> 201 + Location: /api/v1/reviews/:reviewId  (C-06)
+   * Signed-in users only (no @Public).
+   * passthrough: true lets us set a header while Nest still sends the returned object as JSON.
+   */
+  @Post(':venueId/reviews')
+  async createReview(
+    @Param('venueId', ParseIdPipe) venueId: string,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateReviewDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const review = await this.reviewsService.create(venueId, user.id, dto);
+    res.location(`/api/v1/reviews/${review.id}`);
+    return review;
   }
 }
