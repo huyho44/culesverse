@@ -1,0 +1,153 @@
+import { MatchStatus, Prisma } from '@prisma/client';
+
+/**
+ * Pure functions that turn database rows into API responses.
+ * No database access here, so they are easy to unit test (match.mapper.spec.ts).
+ */
+
+const TEAM_SELECT = {
+  id: true,
+  name: true,
+  crestUrl: true,
+} satisfies Prisma.TeamSelect;
+
+/** Columns needed for one entry of the fixtures list (contract C-02). */
+export const MATCH_SUMMARY_SELECT = {
+  id: true,
+  kickoffAt: true,
+  status: true,
+  homeScore: true,
+  awayScore: true,
+  lastSyncedAt: true,
+  competition: { select: { id: true, name: true } },
+  homeTeam: { select: TEAM_SELECT },
+  awayTeam: { select: TEAM_SELECT },
+} satisfies Prisma.MatchSelect;
+
+export type MatchSummaryRow = Prisma.MatchGetPayload<{
+  select: typeof MATCH_SUMMARY_SELECT;
+}>;
+
+/**
+ * FR-05: a score that has not been supplied is null, never 0–0.
+ * Both values are needed; half a score is treated as not supplied.
+ */
+export function toScore(home: number | null, away: number | null) {
+  return home === null || away === null ? null : { home, away };
+}
+
+export function toMatchSummary(m: MatchSummaryRow) {
+  return {
+    id: m.id,
+    competition: m.competition,
+    homeTeam: m.homeTeam,
+    awayTeam: m.awayTeam,
+    kickoffAt: m.kickoffAt,
+    status: m.status,
+    score: toScore(m.homeScore, m.awayScore),
+    lastSyncedAt: m.lastSyncedAt,
+  };
+}
+
+/** Statistics exist only once a match has started (C-03: otherwise "available": false). */
+export function hasStarted(status: MatchStatus): boolean {
+  return status === MatchStatus.LIVE || status === MatchStatus.FINISHED;
+}
+
+/** Display order on the statistics screen; types not listed here follow in alphabetical order. */
+const STAT_ORDER = [
+  'POSSESSION',
+  'SHOTS',
+  'SHOTS_ON_TARGET',
+  'CORNERS',
+  'FOULS',
+  'OFFSIDES',
+  'YELLOW_CARDS',
+  'RED_CARDS',
+];
+
+function statRank(type: string): number {
+  const i = STAT_ORDER.indexOf(type);
+  return i === -1 ? STAT_ORDER.length : i;
+}
+
+export interface StatRow {
+  teamId: string;
+  statType: string;
+  value: Prisma.Decimal;
+}
+
+export interface StatLine {
+  type: string;
+  home: number | null;
+  away: number | null;
+}
+
+/**
+ * One line per statistic type with both teams side by side (FR-06, C-03).
+ * Rows hold one team's value; a value with no row was not supplied and becomes null (never 0).
+ * A type supplied for neither team has no rows, so it is simply absent.
+ */
+export function buildStatLines(
+  rows: StatRow[],
+  homeTeamId: string,
+  awayTeamId: string,
+): StatLine[] {
+  const byType = new Map<string, StatLine>();
+  for (const row of rows) {
+    const line = byType.get(row.statType) ?? {
+      type: row.statType,
+      home: null,
+      away: null,
+    };
+    if (row.teamId === homeTeamId) line.home = row.value.toNumber();
+    else if (row.teamId === awayTeamId) line.away = row.value.toNumber();
+    byType.set(row.statType, line);
+  }
+  return [...byType.values()].sort(
+    (a, b) =>
+      statRank(a.type) - statRank(b.type) || a.type.localeCompare(b.type),
+  );
+}
+
+/** Which side of the match a team played on, so the app can place events and lineups. */
+export function sideOf(teamId: string, homeTeamId: string): 'HOME' | 'AWAY' {
+  return teamId === homeTeamId ? 'HOME' : 'AWAY';
+}
+
+export interface LineupPlayerRow {
+  playerName: string;
+  shirtNumber: number | null;
+  position: string | null;
+  isStarter: boolean;
+}
+
+/** Goalkeeper, defenders, midfielders, forwards (API-Football codes G, D, M, F). */
+const POSITION_ORDER = ['G', 'D', 'M', 'F'];
+
+function positionRank(position: string | null): number {
+  const i = position ? POSITION_ORDER.indexOf(position) : -1;
+  return i === -1 ? POSITION_ORDER.length : i;
+}
+
+/**
+ * FR-08: the lineup distinguishes starters from substitutes.
+ * Each group is ordered by position (G, D, M, F), then shirt number; unknown values go last.
+ */
+export function splitLineup(players: LineupPlayerRow[]) {
+  const sorted = [...players].sort(
+    (a, b) =>
+      positionRank(a.position) - positionRank(b.position) ||
+      (a.shirtNumber ?? Number.MAX_SAFE_INTEGER) -
+        (b.shirtNumber ?? Number.MAX_SAFE_INTEGER),
+  );
+  const toDto = (p: LineupPlayerRow) => ({
+    playerName: p.playerName,
+    shirtNumber: p.shirtNumber,
+    position: p.position,
+  });
+  return {
+    starters: sorted.filter((p) => p.isStarter).map(toDto),
+    substitutes: sorted.filter((p) => !p.isStarter).map(toDto),
+  };
+}

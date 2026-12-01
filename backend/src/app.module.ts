@@ -5,6 +5,7 @@ import { HealthController } from './health/health.controller.js';
 import { IdentityModule } from './identity/identity.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ContentModule } from './content/content.module.js';
+import { MatchModule } from './match/match.module.js';
 
 @Module({
   imports: [
@@ -12,7 +13,8 @@ import { ContentModule } from './content/content.module.js';
     PrismaModule,
     IdentityModule,
     ContentModule,
-    // Next phases: ContentModule, MatchModule, VenueModule, CommunityModule, ModerationModule
+    MatchModule,
+    // Next phases: VenueModule, CommunityModule, ModerationModule
   ],
   controllers: [HealthController],
 })
