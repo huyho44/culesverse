@@ -549,6 +549,8 @@ model QuizQuestion {
   quizId    String @map("quiz_id") @db.Uuid
   prompt    String @db.VarChar(300)
   sortOrder Int    @map("sort_order") @db.SmallInt
+  // FR-22: shown with the score after the quiz is submitted; null = none supplied.
+  explanation String? @db.VarChar(500)
 
   quiz    Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
   options QuizOption[]
