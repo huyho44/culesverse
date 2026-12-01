@@ -1,0 +1,87 @@
+import { Controller, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { UserRole } from '@prisma/client';
+import { Roles } from '../../common/auth/decorators.js';
+import { AppException } from '../../common/errors/app.exception.js';
+import { ErrorCode } from '../../common/errors/error-codes.js';
+import { ParseIdPipe } from '../../common/validation/parse-id.pipe.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { ProviderError } from './football-provider.js';
+import {
+  MatchSyncService,
+  SyncAlreadyRunningError,
+} from './match-sync.service.js';
+
+/**
+ * Run a sync now instead of waiting for the schedule (first import, demo, debugging).
+ * Works even when SYNC_ENABLED=false. Administrators only. Not in the original endpoint
+ * catalog (change log). Every call spends provider quota, so it is never public.
+ */
+@ApiTags('Admin')
+@ApiBearerAuth()
+@Roles(UserRole.ADMIN)
+@Controller('admin/sync')
+export class AdminSyncController {
+  constructor(
+    private readonly sync: MatchSyncService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  /** POST /api/v1/admin/sync/fixtures -> { fixtures }  (1 provider request) */
+  @Post('fixtures')
+  @HttpCode(HttpStatus.OK)
+  fixtures() {
+    return this.guard(() => this.sync.syncFixtures());
+  }
+
+  /** POST /api/v1/admin/sync/details -> { due, synced }: the 15-minute job, run now (1 request per due match) */
+  @Post('details')
+  @HttpCode(HttpStatus.OK)
+  details() {
+    return this.guard(() => this.sync.syncDueDetails());
+  }
+
+  /** POST /api/v1/admin/sync/standings -> { competitions, updated }  (1 request per competition) */
+  @Post('standings')
+  @HttpCode(HttpStatus.OK)
+  standings() {
+    return this.guard(() => this.sync.syncStandings());
+  }
+
+  /** POST /api/v1/admin/sync/matches/:matchId -> statistics, events, lineups of one match (1 request) */
+  @Post('matches/:matchId')
+  @HttpCode(HttpStatus.OK)
+  async match(@Param('matchId', ParseIdPipe) matchId: string) {
+    const match = await this.prisma.match.findUnique({
+      where: { id: matchId },
+      select: { providerRef: true },
+    });
+    if (!match) throw AppException.notFound('Match');
+    if (match.providerRef.startsWith('seed-')) {
+      throw AppException.badRequest(
+        'This match is seed data and does not exist at the provider.',
+        [{ field: 'matchId', issue: 'NOT_IMPORTED' }],
+      );
+    }
+    return this.guard(() => this.sync.syncMatch(match.providerRef));
+  }
+
+  /** Provider problems become 503 SERVICE_UNAVAILABLE (Table 5.2.1), a running job 409. */
+  private async guard<T>(job: () => Promise<T>): Promise<T> {
+    try {
+      return await job();
+    } catch (err) {
+      if (err instanceof ProviderError) {
+        throw new AppException(
+          HttpStatus.SERVICE_UNAVAILABLE,
+          ErrorCode.SERVICE_UNAVAILABLE,
+          err.message,
+        );
+      }
+      if (err instanceof SyncAlreadyRunningError) {
+        throw AppException.conflict(ErrorCode.CONFLICT, err.message);
+      }
+      throw err;
+    }
+  }
+}
