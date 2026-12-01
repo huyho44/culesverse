@@ -257,6 +257,8 @@ model Match {
   awayScore     Int?        @map("away_score") @db.SmallInt
   stadium       String?     @db.VarChar(100)
   lastSyncedAt  DateTime    @map("last_synced_at") @db.Timestamptz
+  // When statistics, events and lineups were last fetched (Phase 7 sync job); null = never.
+  detailsSyncedAt DateTime? @map("details_synced_at") @db.Timestamptz
 
   competition  Competition      @relation(fields: [competitionId], references: [id])
   homeTeam     Team             @relation("HomeTeam", fields: [homeTeamId], references: [id])
