@@ -3,6 +3,9 @@ import {
   PublishStatus,
   HistoryCategory,
   UserRole,
+  MatchStatus,
+  EventType,
+  DiscussionType,
 } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import type { Prisma } from '@prisma/client';
@@ -213,10 +216,477 @@ async function seedContent(adminId: string) {
   }
 }
 
+// ===================== Matches (Phase 4.2) =====================
+// Seeded match data uses provider_ref values starting with "seed-", so it never collides with
+// rows imported by the match sync job (Phase 7) and can be removed without touching them.
+const SEED_REF = 'seed-';
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
+/** Removes only the seeded match data. Children that do not cascade from matches go first. */
+async function clearSeededMatches() {
+  const seeded = { match: { providerRef: { startsWith: SEED_REF } } };
+  await prisma.watchParty.deleteMany({ where: seeded });
+  await prisma.discussion.deleteMany({ where: seeded });
+  await prisma.poll.deleteMany({ where: seeded });
+  // statistics, events, lineups (+ players) and highlights cascade from matches
+  await prisma.match.deleteMany({
+    where: { providerRef: { startsWith: SEED_REF } },
+  });
+  // standings cascade from competitions
+  await prisma.competition.deleteMany({
+    where: { providerRef: { startsWith: SEED_REF } },
+  });
+  await prisma.team.deleteMany({
+    where: { providerRef: { startsWith: SEED_REF } },
+  });
+}
+
+type StatPair = [home: number | null, away: number | null];
+
+async function seedMatches(adminId: string) {
+  await clearSeededMatches();
+
+  const comps = await prisma.competition.createManyAndReturn({
+    data: [
+      {
+        providerRef: `${SEED_REF}c-laliga`,
+        name: 'LaLiga',
+        season: '2026',
+        hasStandings: true,
+      },
+      {
+        providerRef: `${SEED_REF}c-ucl`,
+        name: 'UEFA Champions League',
+        season: '2026',
+        hasStandings: true,
+      },
+      {
+        providerRef: `${SEED_REF}c-copa`,
+        name: 'Copa del Rey',
+        season: '2026',
+        hasStandings: false,
+      },
+    ],
+  });
+  const comp = Object.fromEntries(
+    comps.map((c) => [c.providerRef.slice(SEED_REF.length + 2), c.id]),
+  );
+
+  const teamRows = await prisma.team.createManyAndReturn({
+    data: [
+      ['barcelona', 'FC Barcelona', 'BAR'],
+      ['real-madrid', 'Real Madrid', 'RMA'],
+      ['atletico', 'Atlético Madrid', 'ATM'],
+      ['sevilla', 'Sevilla FC', 'SEV'],
+      ['valencia', 'Valencia CF', 'VAL'],
+      ['villarreal', 'Villarreal CF', 'VIL'],
+      ['girona', 'Girona FC', 'GIR'],
+      ['athletic', 'Athletic Club', 'ATH'],
+      ['real-sociedad', 'Real Sociedad', 'RSO'],
+      ['bayern', 'Bayern München', 'BAY'],
+      ['inter', 'Inter', 'INT'],
+    ].map(([key, name, shortName]) => ({
+      providerRef: `${SEED_REF}t-${key}`,
+      name,
+      shortName,
+      crestUrl: `https://example.com/crests/${key}.png`,
+    })),
+  });
+  const team = Object.fromEntries(
+    teamRows.map((t) => [t.providerRef.slice(SEED_REF.length + 2), t.id]),
+  );
+  const teamName = Object.fromEntries(
+    teamRows.map((t) => [t.providerRef.slice(SEED_REF.length + 2), t.name]),
+  );
+
+  const now = Date.now();
+  const matchDefs: {
+    key: string;
+    comp: string;
+    home: string;
+    away: string;
+    kickoff: number; // offset from now in ms
+    status: MatchStatus;
+    score?: [number, number];
+    stadium?: string;
+  }[] = [
+    // completed (newest first in the API)
+    {
+      key: 'clasico',
+      comp: 'laliga',
+      home: 'barcelona',
+      away: 'real-madrid',
+      kickoff: -2 * DAY_MS,
+      status: MatchStatus.FINISHED,
+      score: [3, 1],
+      stadium: 'Spotify Camp Nou',
+    },
+    {
+      key: 'sevilla',
+      comp: 'laliga',
+      home: 'sevilla',
+      away: 'barcelona',
+      kickoff: -9 * DAY_MS,
+      status: MatchStatus.FINISHED,
+      score: [0, 2],
+      stadium: 'Ramón Sánchez-Pizjuán',
+    },
+    {
+      key: 'bayern',
+      comp: 'ucl',
+      home: 'barcelona',
+      away: 'bayern',
+      kickoff: -16 * DAY_MS,
+      status: MatchStatus.FINISHED,
+      score: [4, 1],
+      stadium: 'Spotify Camp Nou',
+    },
+    {
+      key: 'atletico',
+      comp: 'laliga',
+      home: 'atletico',
+      away: 'barcelona',
+      kickoff: -23 * DAY_MS,
+      status: MatchStatus.FINISHED,
+      score: [1, 1],
+    },
+    {
+      key: 'valencia-cup',
+      comp: 'copa',
+      home: 'valencia',
+      away: 'barcelona',
+      kickoff: -30 * DAY_MS,
+      status: MatchStatus.CANCELLED,
+    },
+    // live
+    {
+      key: 'girona-live',
+      comp: 'laliga',
+      home: 'barcelona',
+      away: 'girona',
+      kickoff: -50 * 60 * 1000,
+      status: MatchStatus.LIVE,
+      score: [1, 0],
+      stadium: 'Spotify Camp Nou',
+    },
+    // upcoming (soonest first in the API); no score yet
+    {
+      key: 'villarreal',
+      comp: 'laliga',
+      home: 'villarreal',
+      away: 'barcelona',
+      kickoff: 3 * DAY_MS,
+      status: MatchStatus.SCHEDULED,
+    },
+    {
+      key: 'inter',
+      comp: 'ucl',
+      home: 'barcelona',
+      away: 'inter',
+      kickoff: 6 * DAY_MS,
+      status: MatchStatus.SCHEDULED,
+      stadium: 'Spotify Camp Nou',
+    },
+    {
+      key: 'athletic',
+      comp: 'laliga',
+      home: 'barcelona',
+      away: 'athletic',
+      kickoff: 10 * DAY_MS,
+      status: MatchStatus.SCHEDULED,
+      stadium: 'Spotify Camp Nou',
+    },
+    {
+      key: 'real-sociedad',
+      comp: 'laliga',
+      home: 'real-sociedad',
+      away: 'barcelona',
+      kickoff: 14 * DAY_MS,
+      status: MatchStatus.POSTPONED,
+    },
+  ];
+
+  const match: Record<
+    string,
+    { id: string; homeTeamId: string; awayTeamId: string }
+  > = {};
+  for (const m of matchDefs) {
+    const created = await prisma.match.create({
+      data: {
+        providerRef: `${SEED_REF}m-${m.key}`,
+        competitionId: comp[m.comp],
+        homeTeamId: team[m.home],
+        awayTeamId: team[m.away],
+        kickoffAt: new Date(now + m.kickoff),
+        status: m.status,
+        homeScore: m.score?.[0] ?? null,
+        awayScore: m.score?.[1] ?? null,
+        stadium: m.stadium ?? null,
+        lastSyncedAt: new Date(now),
+        // Every match has its discussion (FR-17); match details return its id.
+        discussion: {
+          create: {
+            type: DiscussionType.MATCH,
+            title: `${teamName[m.home]} vs ${teamName[m.away]}`,
+          },
+        },
+      },
+    });
+    match[m.key] = created;
+  }
+
+  // Statistics: one row per match, team and type. A value that was not supplied has no row (5.1.2).
+  const statsFor = (key: string, stats: Record<string, StatPair>) =>
+    Object.entries(stats).flatMap(([statType, [home, away]]) => [
+      ...(home === null
+        ? []
+        : [
+            {
+              matchId: match[key].id,
+              teamId: match[key].homeTeamId,
+              statType,
+              value: home,
+            },
+          ]),
+      ...(away === null
+        ? []
+        : [
+            {
+              matchId: match[key].id,
+              teamId: match[key].awayTeamId,
+              statType,
+              value: away,
+            },
+          ]),
+    ]);
+  await prisma.matchStatistic.createMany({
+    data: [
+      ...statsFor('clasico', {
+        POSSESSION: [64, 36],
+        SHOTS: [18, 9],
+        SHOTS_ON_TARGET: [7, 3],
+        CORNERS: [6, 2],
+        FOULS: [10, 14],
+        YELLOW_CARDS: [1, 3],
+        RED_CARDS: [0, 0], // a supplied zero is a real 0, not "missing"
+      }),
+      // Sevilla game: some values were not supplied for one team -> null in the API, never 0
+      ...statsFor('sevilla', {
+        POSSESSION: [41, 59],
+        SHOTS: [8, 15],
+        SHOTS_ON_TARGET: [2, null],
+        CORNERS: [null, 5],
+      }),
+      ...statsFor('bayern', {
+        POSSESSION: [58, 42],
+        SHOTS: [21, 11],
+        SHOTS_ON_TARGET: [10, 4],
+      }),
+      ...statsFor('girona-live', { POSSESSION: [70, 30], SHOTS: [6, 1] }),
+      // 'atletico' has no statistics at all -> "available": false
+    ],
+  });
+
+  // Events (FR-08), deliberately inserted out of order: the API must sort them by minute.
+  const ev = (
+    key: string,
+    side: 'home' | 'away',
+    minute: number,
+    type: EventType,
+    playerName: string,
+    detail?: string,
+    extraMinute?: number,
+  ) => ({
+    matchId: match[key].id,
+    teamId: side === 'home' ? match[key].homeTeamId : match[key].awayTeamId,
+    minute,
+    extraMinute: extraMinute ?? null,
+    type,
+    playerName,
+    detail: detail ?? null,
+  });
+  await prisma.matchEvent.createMany({
+    data: [
+      ev(
+        'clasico',
+        'home',
+        90,
+        EventType.GOAL,
+        'Lamine Yamal',
+        'Assist: Pedri',
+        3,
+      ),
+      ev('clasico', 'home', 12, EventType.GOAL, 'Robert Lewandowski'),
+      ev('clasico', 'away', 34, EventType.YELLOW_CARD, 'Aurélien Tchouaméni'),
+      ev('clasico', 'away', 51, EventType.GOAL, 'Vinícius Júnior'),
+      ev('clasico', 'home', 67, EventType.PENALTY_GOAL, 'Raphinha'),
+      ev(
+        'clasico',
+        'home',
+        72,
+        EventType.SUBSTITUTION,
+        'Fermín López',
+        'Replaces Gavi',
+      ),
+      ev('clasico', 'home', 90, EventType.YELLOW_CARD, 'Ronald Araújo'),
+      ev('sevilla', 'away', 23, EventType.GOAL, 'Raphinha'),
+      ev('sevilla', 'away', 80, EventType.GOAL, 'Ferran Torres'),
+      ev('girona-live', 'home', 31, EventType.GOAL, 'Lamine Yamal'),
+    ],
+  });
+
+  // Lineups: only the Clásico has them; other matches return "available": false.
+  const players = (
+    starters: [string, number, string][],
+    subs: [string, number, string][],
+  ) => [
+    ...starters.map(([playerName, shirtNumber, position]) => ({
+      playerName,
+      shirtNumber,
+      position,
+      isStarter: true,
+    })),
+    ...subs.map(([playerName, shirtNumber, position]) => ({
+      playerName,
+      shirtNumber,
+      position,
+      isStarter: false,
+    })),
+  ];
+  await prisma.lineup.create({
+    data: {
+      matchId: match.clasico.id,
+      teamId: match.clasico.homeTeamId,
+      formation: '4-3-3',
+      players: {
+        create: players(
+          [
+            ['Robert Lewandowski', 9, 'F'],
+            ['Joan García', 13, 'G'],
+            ['Jules Koundé', 23, 'D'],
+            ['Ronald Araújo', 4, 'D'],
+            ['Pau Cubarsí', 2, 'D'],
+            ['Alejandro Balde', 3, 'D'],
+            ['Pedri', 8, 'M'],
+            ['Frenkie de Jong', 21, 'M'],
+            ['Gavi', 6, 'M'],
+            ['Lamine Yamal', 10, 'F'],
+            ['Raphinha', 11, 'F'],
+          ],
+          [
+            ['Fermín López', 16, 'M'],
+            ['Ferran Torres', 7, 'F'],
+            ['Wojciech Szczęsny', 25, 'G'],
+          ],
+        ),
+      },
+    },
+  });
+  await prisma.lineup.create({
+    data: {
+      matchId: match.clasico.id,
+      teamId: match.clasico.awayTeamId,
+      formation: null, // formation not supplied -> null
+      players: {
+        create: players(
+          [
+            ['Thibaut Courtois', 1, 'G'],
+            ['Dani Carvajal', 2, 'D'],
+            ['Éder Militão', 3, 'D'],
+            ['Antonio Rüdiger', 22, 'D'],
+            ['Ferland Mendy', 23, 'D'],
+            ['Aurélien Tchouaméni', 14, 'M'],
+            ['Federico Valverde', 8, 'M'],
+            ['Jude Bellingham', 5, 'M'],
+            ['Rodrygo', 11, 'F'],
+            ['Kylian Mbappé', 9, 'F'],
+            ['Vinícius Júnior', 7, 'F'],
+          ],
+          [
+            ['Luka Modrić', 10, 'M'],
+            ['Brahim Díaz', 21, 'F'],
+          ],
+        ),
+      },
+    },
+  });
+
+  // Highlights (FR-07): two published for the Clásico, one draft that must stay hidden.
+  await prisma.highlight.createMany({
+    data: [
+      {
+        matchId: match.clasico.id,
+        title: 'Extended highlights: Barça 3–1 Real Madrid',
+        description: 'All goals and key moments.',
+        sourceName: 'Sample Sports Channel',
+        videoUrl: 'https://example.com/videos/clasico-extended',
+        playableInApp: false,
+        durationSec: 600,
+        status: PublishStatus.PUBLISHED,
+        publishedAt: new Date(now - 2 * DAY_MS + 3 * HOUR_MS),
+        createdById: adminId,
+      },
+      {
+        matchId: match.clasico.id,
+        title: 'Lamine Yamal stoppage-time goal',
+        sourceName: 'Sample Sports Channel',
+        videoUrl: 'https://example.com/videos/clasico-yamal',
+        playableInApp: true,
+        durationSec: null, // duration not supplied
+        status: PublishStatus.PUBLISHED,
+        publishedAt: new Date(now - 2 * DAY_MS + 4 * HOUR_MS),
+        createdById: adminId,
+      },
+      {
+        matchId: match.clasico.id,
+        title: 'Draft highlight (must be hidden)',
+        sourceName: 'Sample Sports Channel',
+        videoUrl: 'https://example.com/videos/draft',
+        status: PublishStatus.DRAFT,
+        createdById: adminId,
+      },
+    ],
+  });
+
+  // Standings (FR-09): LaLiga only. The Champions League has hasStandings = true but no rows yet,
+  // and the Copa del Rey has no standings at all: both return "available": false.
+  const table: [string, number, number, number, number, number, number][] = [
+    // team, played, won, drawn, lost, goalsFor, goalsAgainst
+    ['barcelona', 14, 11, 2, 1, 38, 12],
+    ['real-madrid', 14, 10, 2, 2, 30, 14],
+    ['atletico', 14, 9, 3, 2, 25, 11],
+    ['villarreal', 14, 8, 3, 3, 24, 16],
+    ['athletic', 14, 7, 4, 3, 19, 13],
+    ['real-sociedad', 14, 6, 4, 4, 18, 17],
+    ['girona', 14, 5, 4, 5, 17, 19],
+    ['sevilla', 14, 4, 4, 6, 15, 21],
+    ['valencia', 14, 2, 4, 8, 11, 26],
+  ];
+  await prisma.standing.createMany({
+    data: table.map(
+      ([key, played, won, drawn, lost, goalsFor, goalsAgainst], i) => ({
+        competitionId: comp.laliga,
+        teamId: team[key],
+        position: i + 1,
+        played,
+        won,
+        drawn,
+        lost,
+        goalsFor,
+        goalsAgainst,
+        points: won * 3 + drawn,
+        updatedAt: new Date(now),
+      }),
+    ),
+  });
+}
+
 async function main() {
   const admin = await seedStaff();
   await seedContent(admin.id);
-  // Phase 4.2 adds seedMatches(), phase 4.3 adds seedVenues().
+  await seedMatches(admin.id);
+  // Phase 4.3 adds seedVenues().
   console.log('Seed done.');
 }
 
