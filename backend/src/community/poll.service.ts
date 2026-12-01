@@ -25,7 +25,7 @@ const POLL_SELECT = {
 type PollCursor = { c: string; id: string };
 
 /** The status filter of GET /polls, using the effective status (see effectivePollStatus). */
-function statusFilter(
+export function statusFilter(
   status: PollListQueryDto['status'],
   now: Date,
 ): Prisma.PollWhereInput {

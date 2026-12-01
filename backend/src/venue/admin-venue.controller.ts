@@ -1,6 +1,15 @@
-import { Body, Controller, Param, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
+import { AdminListQueryDto } from '../common/admin/admin-list.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { CurrentUser, Roles } from '../common/auth/decorators.js';
 import { ParseIdPipe } from '../common/validation/parse-id.pipe.js';
@@ -19,6 +28,18 @@ import {
 @Controller('admin')
 export class AdminVenueController {
   constructor(private readonly admin: AdminVenueService) {}
+
+  /** GET /api/v1/admin/venues?status= -> { items, nextCursor }, drafts included */
+  @Get('venues')
+  listVenues(@Query() query: AdminListQueryDto) {
+    return this.admin.listVenues(query);
+  }
+
+  /** GET /api/v1/admin/watch-parties?status= -> { items, nextCursor } */
+  @Get('watch-parties')
+  listWatchParties(@Query() query: AdminListQueryDto) {
+    return this.admin.listWatchParties(query);
+  }
 
   /** POST /api/v1/admin/venues -> 201, status DRAFT */
   @Post('venues')

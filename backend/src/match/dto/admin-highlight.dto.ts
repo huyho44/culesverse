@@ -13,6 +13,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { AdminListQueryDto } from '../../common/admin/admin-list.js';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -76,4 +77,12 @@ export class UpdateHighlightDto extends PartialType(CreateHighlightDto, {
   @IsOptional()
   @IsEnum(PublishStatus)
   status?: PublishStatus;
+}
+
+/** GET /admin/highlights?matchId=...&status=... */
+export class AdminHighlightListQueryDto extends AdminListQueryDto {
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  matchId?: string;
 }

@@ -5,7 +5,13 @@ import {
   assertNotEmpty,
   missingReference,
 } from '../common/admin/admin-helpers.js';
+import {
+  AdminListQueryDto,
+  afterCreatedAt,
+  createdAtCursor,
+} from '../common/admin/admin-list.js';
 import { AppException } from '../common/errors/app.exception.js';
+import { toPage } from '../common/pagination/pagination.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   CreateVenueDto,
@@ -36,6 +42,17 @@ export class AdminVenueService {
 
   // ----- Venues -----
 
+  /** GET /admin/venues?status=: every status, newest first. */
+  async listVenues(query: AdminListQueryDto) {
+    const rows = await this.prisma.venue.findMany({
+      where: { status: query.status, ...afterCreatedAt(query.cursor) },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: query.limit + 1,
+    });
+    const page = toPage(rows, query.limit, createdAtCursor);
+    return { items: page.items.map(toVenueView), nextCursor: page.nextCursor };
+  }
+
   async createVenue(adminId: string, dto: CreateVenueDto) {
     const venue = await this.prisma.venue.create({
       data: {
@@ -59,6 +76,27 @@ export class AdminVenueService {
   }
 
   // ----- Watch parties -----
+
+  /** GET /admin/watch-parties?status=: every status, newest first, with venue and match names. */
+  async listWatchParties(query: AdminListQueryDto) {
+    const rows = await this.prisma.watchParty.findMany({
+      where: { status: query.status, ...afterCreatedAt(query.cursor) },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: query.limit + 1,
+      include: {
+        venue: { select: { id: true, name: true, city: true, status: true } },
+        match: {
+          select: {
+            id: true,
+            kickoffAt: true,
+            homeTeam: { select: { name: true } },
+            awayTeam: { select: { name: true } },
+          },
+        },
+      },
+    });
+    return toPage(rows, query.limit, createdAtCursor);
+  }
 
   async createWatchParty(adminId: string, dto: CreateWatchPartyDto) {
     await this.ensureReferences(dto.venueId, dto.matchId);

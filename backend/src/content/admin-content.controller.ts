@@ -1,7 +1,16 @@
-import { Body, Controller, Param, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import type { AuthUser } from '../common/auth/auth-user.js';
+import { AdminListQueryDto } from '../common/admin/admin-list.js';
 import { CurrentUser, Roles } from '../common/auth/decorators.js';
 import { ParseIdPipe } from '../common/validation/parse-id.pipe.js';
 import { AdminContentService } from './admin-content.service.js';
@@ -25,6 +34,24 @@ import {
 @Controller('admin')
 export class AdminContentController {
   constructor(private readonly admin: AdminContentService) {}
+
+  /** GET /api/v1/admin/news?status=DRAFT -> { items, nextCursor }, drafts included */
+  @Get('news')
+  listNews(@Query() query: AdminListQueryDto) {
+    return this.admin.listNews(query);
+  }
+
+  /** GET /api/v1/admin/history?status=... */
+  @Get('history')
+  listHistory(@Query() query: AdminListQueryDto) {
+    return this.admin.listHistory(query);
+  }
+
+  /** GET /api/v1/admin/stories?status=... (with quizzes and their correct answers) */
+  @Get('stories')
+  listStories(@Query() query: AdminListQueryDto) {
+    return this.admin.listStories(query);
+  }
 
   /** POST /api/v1/admin/news -> 201, status DRAFT (FR-25) */
   @Post('news')

@@ -13,6 +13,7 @@ import {
   IsUUID,
   MaxLength,
 } from 'class-validator';
+import { PaginationQueryDto } from '../../common/pagination/pagination.js';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -64,6 +65,14 @@ export class CreatePollDto {
 export class UpdatePollDto extends PartialType(CreatePollDto, {
   skipNullProperties: false,
 }) {
+  @ApiPropertyOptional({ enum: PollStatus })
+  @IsOptional()
+  @IsEnum(PollStatus)
+  status?: PollStatus;
+}
+
+/** GET /admin/polls?status=DRAFT|OPEN|CLOSED (omit for all) */
+export class AdminPollListQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ enum: PollStatus })
   @IsOptional()
   @IsEnum(PollStatus)

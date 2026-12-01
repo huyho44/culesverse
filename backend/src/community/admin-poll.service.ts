@@ -4,12 +4,19 @@ import {
   assertNotEmpty,
   missingReference,
 } from '../common/admin/admin-helpers.js';
+import { afterCreatedAt, createdAtCursor } from '../common/admin/admin-list.js';
 import { AppException } from '../common/errors/app.exception.js';
 import { ErrorCode } from '../common/errors/error-codes.js';
+import { toPage } from '../common/pagination/pagination.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { pollChangeError } from './admin-poll-rules.js';
-import { CreatePollDto, UpdatePollDto } from './dto/admin-poll.dto.js';
+import {
+  AdminPollListQueryDto,
+  CreatePollDto,
+  UpdatePollDto,
+} from './dto/admin-poll.dto.js';
 import { effectivePollStatus } from './poll.mapper.js';
+import { statusFilter } from './poll.service.js';
 
 /** The admin view shows the counts at any time (the public view hides them before voting). */
 const ADMIN_POLL_SELECT = {
@@ -39,6 +46,27 @@ const optionsInput = (labels: string[]) =>
 @Injectable()
 export class AdminPollService {
   constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * GET /admin/polls?status=: newest first, drafts included, with vote counts.
+   * OPEN and CLOSED use the effective status, like GET /polls (an expired OPEN poll is CLOSED).
+   */
+  async list(query: AdminPollListQueryDto) {
+    const byStatus: Prisma.PollWhereInput =
+      query.status === undefined
+        ? {}
+        : query.status === PollStatus.DRAFT
+          ? { status: PollStatus.DRAFT }
+          : statusFilter(query.status, new Date());
+    const rows = await this.prisma.poll.findMany({
+      where: { AND: [byStatus, afterCreatedAt(query.cursor)] },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: query.limit + 1,
+      select: ADMIN_POLL_SELECT,
+    });
+    const page = toPage(rows, query.limit, createdAtCursor);
+    return { items: page.items.map(toAdminView), nextCursor: page.nextCursor };
+  }
 
   async create(adminId: string, dto: CreatePollDto) {
     await this.ensureMatch(dto.matchId);

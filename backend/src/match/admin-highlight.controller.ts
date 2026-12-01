@@ -1,4 +1,12 @@
-import { Body, Controller, Param, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import type { AuthUser } from '../common/auth/auth-user.js';
@@ -6,6 +14,7 @@ import { CurrentUser, Roles } from '../common/auth/decorators.js';
 import { ParseIdPipe } from '../common/validation/parse-id.pipe.js';
 import { AdminHighlightService } from './admin-highlight.service.js';
 import {
+  AdminHighlightListQueryDto,
   CreateHighlightDto,
   UpdateHighlightDto,
 } from './dto/admin-highlight.dto.js';
@@ -17,6 +26,12 @@ import {
 @Controller('admin/highlights')
 export class AdminHighlightController {
   constructor(private readonly highlights: AdminHighlightService) {}
+
+  /** GET /api/v1/admin/highlights?matchId=&status= -> { items, nextCursor }, drafts included */
+  @Get()
+  list(@Query() query: AdminHighlightListQueryDto) {
+    return this.highlights.list(query);
+  }
 
   /** POST /api/v1/admin/highlights -> 201, status DRAFT */
   @Post()
