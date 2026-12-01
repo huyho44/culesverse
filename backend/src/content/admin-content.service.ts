@@ -40,6 +40,7 @@ const ADMIN_STORY_INCLUDE = {
           id: true,
           prompt: true,
           sortOrder: true,
+          explanation: true,
           options: { select: { id: true, label: true, isCorrect: true } },
         },
       },
@@ -255,6 +256,7 @@ function quizCreateInput(quiz: QuizInputDto) {
     questions: {
       create: quiz.questions.map((q, i) => ({
         prompt: q.prompt,
+        explanation: q.explanation ?? null,
         sortOrder: i + 1,
         options: {
           create: q.options.map((o) => ({

@@ -169,6 +169,19 @@ export class QuizQuestionInputDto {
   @MaxLength(300)
   prompt: string;
 
+  /** FR-22: shown with the result after the user submits the quiz. Optional. */
+  @ApiPropertyOptional({
+    maxLength: 500,
+    nullable: true,
+    example: 'Cruyff joined from Ajax in 1973 for a world-record fee.',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  explanation?: string | null;
+
   /** 2-6 options; exactly one is correct (checked by validateQuiz, FR-27). */
   @ApiProperty({ type: [QuizOptionInputDto] })
   @ArrayMinSize(2)

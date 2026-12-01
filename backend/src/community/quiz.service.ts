@@ -38,6 +38,7 @@ export class QuizService {
           orderBy: { sortOrder: 'asc' },
           select: {
             id: true,
+            explanation: true,
             options: { select: { id: true, isCorrect: true } },
           },
         },
@@ -65,8 +66,8 @@ export class QuizService {
         data: { quizId, userId, score: graded.score, total: graded.total },
         select: { score: true, total: true, submittedAt: true },
       });
-      // The correct answers are revealed only now, after the attempt is stored.
-      // Explanations: the schema has no column for them yet (FR-22 says "any supplied").
+      // The correct answers and explanations (FR-22) are revealed only now,
+      // after the attempt is stored.
       return { quizId, ...attempt, results: graded.results };
     } catch (err) {
       // Two submissions arrived together: the unique constraint let only one through.

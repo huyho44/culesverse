@@ -4,6 +4,7 @@ import { ErrorDetail } from '../common/errors/app.exception.js';
 
 export interface GradableQuestion {
   id: string;
+  explanation: string | null;
   options: { id: string; isCorrect: boolean }[];
 }
 
@@ -17,6 +18,8 @@ export interface QuestionResult {
   selectedOptionId: string;
   correctOptionId: string | null;
   isCorrect: boolean;
+  /** FR-22: "score the submitted answers, and return any supplied explanations". */
+  explanation: string | null;
 }
 
 export type GradeOutcome =
@@ -70,6 +73,7 @@ export function gradeQuiz(
       selectedOptionId,
       correctOptionId,
       isCorrect: selectedOptionId === correctOptionId,
+      explanation: q.explanation,
     };
   });
   return {
