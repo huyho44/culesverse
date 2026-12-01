@@ -6,6 +6,7 @@ import {
   MatchStatus,
   EventType,
   DiscussionType,
+  UgcStatus,
 } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import type { Prisma } from '@prisma/client';
@@ -53,7 +54,24 @@ async function seedStaff() {
       role: UserRole.MODERATOR,
     },
   });
-  return admin;
+
+  // Ordinary fans (role USER, same dev password): authors of seeded reviews and attendances.
+  const fans = [];
+  for (const [i, displayName] of [
+    'CuleHCM',
+    'BlaugranaVN',
+    'PenyaHanoi',
+  ].entries()) {
+    const email = `fan${i + 1}@culesverse.local`;
+    fans.push(
+      await prisma.user.upsert({
+        where: { email },
+        update: { passwordHash },
+        create: { email, passwordHash, displayName },
+      }),
+    );
+  }
+  return { admin, fans };
 }
 
 async function seedContent(adminId: string) {
@@ -244,6 +262,13 @@ async function clearSeededMatches() {
 
 type StatPair = [home: number | null, away: number | null];
 
+type SeededMatch = {
+  id: string;
+  homeTeamId: string;
+  awayTeamId: string;
+  kickoffAt: Date;
+};
+
 async function seedMatches(adminId: string) {
   await clearSeededMatches();
 
@@ -407,10 +432,7 @@ async function seedMatches(adminId: string) {
     },
   ];
 
-  const match: Record<
-    string,
-    { id: string; homeTeamId: string; awayTeamId: string }
-  > = {};
+  const match: Record<string, SeededMatch> = {};
   for (const m of matchDefs) {
     const created = await prisma.match.create({
       data: {
@@ -680,13 +702,270 @@ async function seedMatches(adminId: string) {
       }),
     ),
   });
+
+  return match;
+}
+
+// ===================== Venues & watch parties (Phase 4.3) =====================
+
+async function seedVenues(
+  adminId: string,
+  fans: { id: string }[],
+  match: Record<string, SeededMatch>,
+) {
+  // Venues are admin content like news: the seed owns them all.
+  // Reviews, attendances and reports on reviews cascade from these deletes.
+  await prisma.watchParty.deleteMany();
+  await prisma.venue.deleteMany();
+
+  // [key, name, city, area, lat, lng, status, description]
+  const venueDefs: [
+    string,
+    string,
+    string,
+    string | null,
+    number,
+    number,
+    PublishStatus,
+    string | null,
+  ][] = [
+    [
+      'corner',
+      'Blaugrana Corner',
+      'Ho Chi Minh City',
+      'District 1',
+      10.776889,
+      106.700806,
+      PublishStatus.PUBLISHED,
+      'Big screen, Barça scarves on every wall.',
+    ],
+    [
+      'cafe',
+      'Camp Nou Café Saigon',
+      'Ho Chi Minh City',
+      'District 3',
+      10.78393,
+      106.68669,
+      PublishStatus.PUBLISHED,
+      null,
+    ],
+    [
+      'penya',
+      'Penya Barça Thảo Điền',
+      'Ho Chi Minh City',
+      'Thu Duc City',
+      10.80305,
+      106.73215,
+      PublishStatus.PUBLISHED,
+      'Official supporters club screenings.',
+    ],
+    [
+      'draft',
+      'Draft Venue (must be hidden)',
+      'Ho Chi Minh City',
+      null,
+      10.77,
+      106.7,
+      PublishStatus.DRAFT,
+      null,
+    ],
+    [
+      'withdrawn',
+      'Withdrawn Venue (must be hidden)',
+      'Ho Chi Minh City',
+      'District 7',
+      10.73,
+      106.72,
+      PublishStatus.WITHDRAWN,
+      null,
+    ],
+    [
+      'hanoi',
+      'Culé House Hà Nội',
+      'Hanoi',
+      'Hoan Kiem',
+      21.02851,
+      105.85217,
+      PublishStatus.PUBLISHED,
+      null,
+    ],
+  ];
+  const venue: Record<string, string> = {};
+  for (const [
+    key,
+    name,
+    city,
+    area,
+    latitude,
+    longitude,
+    status,
+    description,
+  ] of venueDefs) {
+    const v = await prisma.venue.create({
+      data: {
+        name,
+        address: `${name} street address, ${area ?? city}`,
+        city,
+        area,
+        latitude,
+        longitude,
+        description,
+        phone: key === 'corner' ? '+84 28 0000 0000' : null,
+        status,
+        createdById: adminId,
+      },
+    });
+    venue[key] = v.id;
+  }
+
+  // Reviews (FR-14): one per user per venue. The HIDDEN one must not appear or count.
+  const [fan1, fan2, fan3] = fans;
+  const reviews: {
+    venue: string;
+    userId: string;
+    rating: number;
+    content: string | null;
+    hidden?: boolean;
+  }[] = [
+    {
+      venue: 'corner',
+      userId: fan1.id,
+      rating: 5,
+      content: 'Big screen, great atmosphere for El Clásico.',
+    },
+    { venue: 'corner', userId: fan2.id, rating: 4, content: null },
+    {
+      venue: 'corner',
+      userId: fan3.id,
+      rating: 1,
+      content: 'Hidden by a moderator.',
+      hidden: true,
+    },
+    {
+      venue: 'penya',
+      userId: fan2.id,
+      rating: 4,
+      content: 'Friendly crowd, arrive early.',
+    },
+    // Camp Nou Café has no reviews: avgRating null, reviewCount 0
+  ];
+  for (const [i, r] of reviews.entries()) {
+    await prisma.venueReview.create({
+      data: {
+        venueId: venue[r.venue],
+        userId: r.userId,
+        rating: r.rating,
+        content: r.content,
+        status: r.hidden ? UgcStatus.HIDDEN : UgcStatus.VISIBLE,
+        createdAt: new Date(Date.now() - (i + 1) * DAY_MS),
+      },
+    });
+  }
+  // Counters are derived from VISIBLE reviews only (same rule the write side will follow).
+  for (const key of Object.keys(venue)) {
+    const visible = reviews.filter((r) => r.venue === key && !r.hidden);
+    const avg = visible.length
+      ? visible.reduce((s, r) => s + r.rating, 0) / visible.length
+      : null;
+    await prisma.venue.update({
+      where: { id: venue[key] },
+      data: {
+        reviewCount: visible.length,
+        avgRating: avg === null ? null : Math.round(avg * 10) / 10,
+      },
+    });
+  }
+
+  // Watch parties (FR-12) start 30 minutes before kick-off.
+  const party = async (
+    venueKey: string,
+    matchKey: string,
+    title: string,
+    status: PublishStatus,
+    attendees: { id: string }[] = [],
+    capacity: number | null = null,
+  ) =>
+    prisma.watchParty.create({
+      data: {
+        venueId: venue[venueKey],
+        matchId: match[matchKey].id,
+        title,
+        organizerName: 'Penya Barcelonista Vietnam',
+        startsAt: new Date(
+          match[matchKey].kickoffAt.getTime() - 30 * 60 * 1000,
+        ),
+        capacity,
+        attendeeCount: attendees.length, // kept equal to the attendance rows
+        status,
+        createdById: adminId,
+        attendances: { create: attendees.map((u) => ({ userId: u.id })) },
+      },
+    });
+
+  await party(
+    'corner',
+    'villarreal',
+    'Villarreal vs Barça at the Corner',
+    PublishStatus.PUBLISHED,
+    [fan1, fan2],
+    80,
+  );
+  await party(
+    'corner',
+    'inter',
+    'Champions League night: Barça vs Inter',
+    PublishStatus.PUBLISHED,
+    [fan1],
+  );
+  await party(
+    'penya',
+    'inter',
+    'Penya screening: Barça vs Inter',
+    PublishStatus.PUBLISHED,
+  );
+  await party(
+    'hanoi',
+    'villarreal',
+    'Hanoi culés watch Villarreal vs Barça',
+    PublishStatus.PUBLISHED,
+    [fan3],
+  );
+  // Hidden from the list for different reasons:
+  await party(
+    'corner',
+    'clasico',
+    'Clásico party (already started)',
+    PublishStatus.PUBLISHED,
+    [fan1],
+  );
+  await party(
+    'cafe',
+    'athletic',
+    'Draft party (must be hidden)',
+    PublishStatus.DRAFT,
+  );
+  // fan1 registered before it was withdrawn: they still see it, marked as cancelled (FR-26).
+  await party(
+    'cafe',
+    'athletic',
+    'Withdrawn party (cancelled)',
+    PublishStatus.WITHDRAWN,
+    [fan1],
+  );
+  await party(
+    'withdrawn',
+    'inter',
+    'Party at a withdrawn venue',
+    PublishStatus.PUBLISHED,
+    [fan2],
+  );
 }
 
 async function main() {
-  const admin = await seedStaff();
+  const { admin, fans } = await seedStaff();
   await seedContent(admin.id);
-  await seedMatches(admin.id);
-  // Phase 4.3 adds seedVenues().
+  const match = await seedMatches(admin.id);
+  await seedVenues(admin.id, fans, match);
   console.log('Seed done.');
 }
 
