@@ -7,6 +7,7 @@ import {
   EventType,
   DiscussionType,
   UgcStatus,
+  PollStatus,
 } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import type { Prisma } from '@prisma/client';
@@ -1075,12 +1076,109 @@ async function seedCommunity(
   await comment(archived.id, fan1.id, 'Great season overall.', 199);
 }
 
+// ===================== Polls (Phase 5.3) =====================
+
+async function seedPolls(
+  adminId: string,
+  fans: { id: string }[],
+  match: Record<string, SeededMatch>,
+) {
+  // Polls are admin content: the seed owns them all. Options and votes cascade.
+  await prisma.poll.deleteMany();
+
+  const [fan1, fan2, fan3] = fans;
+  const now = Date.now();
+
+  /**
+   * Creates a poll; votes maps option index -> voters.
+   * vote_count is set from the same data, so the counters match the vote rows.
+   */
+  const poll = async (
+    question: string,
+    status: PollStatus,
+    labels: string[],
+    votes: Record<number, { id: string }[]> = {},
+    extra: { matchId?: string; closesAt?: Date; hoursAgo?: number } = {},
+  ) => {
+    const created = await prisma.poll.create({
+      data: {
+        question,
+        status,
+        matchId: extra.matchId ?? null,
+        closesAt: extra.closesAt ?? null,
+        createdById: adminId,
+        createdAt: new Date(now - (extra.hoursAgo ?? 0) * HOUR_MS),
+        options: {
+          create: labels.map((label, i) => ({
+            label,
+            sortOrder: i + 1,
+            voteCount: votes[i]?.length ?? 0,
+          })),
+        },
+      },
+      include: { options: { orderBy: { sortOrder: 'asc' } } },
+    });
+    await prisma.pollVote.createMany({
+      data: Object.entries(votes).flatMap(([i, voters]) =>
+        voters.map((u) => ({
+          pollId: created.id,
+          optionId: created.options[Number(i)].id,
+          userId: u.id,
+        })),
+      ),
+    });
+  };
+
+  // Open, linked to the Clásico, fan1 has not voted yet.
+  await poll(
+    'Man of the match vs Real Madrid?',
+    PollStatus.OPEN,
+    ['Lamine Yamal', 'Raphinha', 'Pedri', 'Robert Lewandowski'],
+    { 0: [fan2, fan3] },
+    {
+      matchId: match.clasico.id,
+      closesAt: new Date(now + 2 * DAY_MS),
+      hoursAgo: 40,
+    },
+  );
+  // Open without a closing time and without votes.
+  await poll(
+    'Best home kit of the decade?',
+    PollStatus.OPEN,
+    ['2014/15', '2018/19', '2024/25'],
+    {},
+    { hoursAgo: 20 },
+  );
+  // Closed: final results visible to everyone.
+  await poll(
+    'Who wins the Clásico?',
+    PollStatus.CLOSED,
+    ['Barça', 'Draw', 'Real Madrid'],
+    { 0: [fan1, fan2], 1: [fan3] },
+    { matchId: match.clasico.id, hoursAgo: 60 },
+  );
+  // Still OPEN in the table but its closing time has passed: treated as closed.
+  await poll(
+    'Score prediction vs Sevilla?',
+    PollStatus.OPEN,
+    ['0-1', '0-2', '1-1'],
+    { 1: [fan1] },
+    {
+      matchId: match.sevilla.id,
+      closesAt: new Date(now - HOUR_MS),
+      hoursAgo: 220,
+    },
+  );
+  await poll('Draft poll (must be hidden)', PollStatus.DRAFT, ['Yes', 'No']);
+}
+
 async function main() {
   const { admin, fans } = await seedStaff();
   await seedContent(admin.id);
   const match = await seedMatches(admin.id);
   await seedVenues(admin.id, fans, match);
   await seedCommunity(fans, match);
+  await seedPolls(admin.id, fans, match);
   console.log('Seed done.');
 }
 
