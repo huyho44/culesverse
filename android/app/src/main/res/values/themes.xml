@@ -1,0 +1,7 @@
+<resources>
+    <!-- Compose draws everything; this theme only covers the window before the first frame. -->
+    <style name="Theme.CulesVerse" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#FF004D98</item>
+        <item name="android:windowBackground">#FFFFFFFF</item>
+    </style>
+</resources>

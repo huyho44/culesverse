@@ -1,0 +1,197 @@
+package vn.hcmut.culesverse.ui
+
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Article
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import kotlinx.coroutines.launch
+import vn.hcmut.culesverse.CulesApp
+import vn.hcmut.culesverse.data.Session
+import vn.hcmut.culesverse.ui.admin.AdminNewsScreen
+import vn.hcmut.culesverse.ui.common.LocalSnackbar
+import vn.hcmut.culesverse.ui.community.CommunityScreen
+import vn.hcmut.culesverse.ui.community.DiscussionScreen
+import vn.hcmut.culesverse.ui.fixtures.FixturesScreen
+import vn.hcmut.culesverse.ui.fixtures.MatchScreen
+import vn.hcmut.culesverse.ui.fixtures.StandingsScreen
+import vn.hcmut.culesverse.ui.news.NewsDetailScreen
+import vn.hcmut.culesverse.ui.news.NewsScreen
+import vn.hcmut.culesverse.ui.news.StoryScreen
+import vn.hcmut.culesverse.ui.profile.ModerationScreen
+import vn.hcmut.culesverse.ui.profile.ProfileScreen
+import vn.hcmut.culesverse.ui.profile.SignInScreen
+import vn.hcmut.culesverse.ui.theme.Gold
+import vn.hcmut.culesverse.ui.theme.Ink
+import vn.hcmut.culesverse.ui.theme.Line
+import vn.hcmut.culesverse.ui.theme.Muted
+import vn.hcmut.culesverse.ui.venues.VenueDetailScreen
+import vn.hcmut.culesverse.ui.venues.VenuesScreen
+import vn.hcmut.culesverse.ui.venues.WatchPartyScreen
+
+/** Screens navigate through this local instead of receiving callbacks. */
+val LocalNav = staticCompositionLocalOf<NavHostController> { error("No NavController") }
+
+/** All destinations. Functions build a route with its argument. */
+object Routes {
+    const val NEWS = "news"
+    const val FIXTURES = "fixtures"
+    const val VENUES = "venues"
+    const val COMMUNITY = "community"
+    const val PROFILE = "profile"
+    const val SIGN_IN = "sign-in"
+    const val MODERATION = "moderation"
+    const val ADMIN_NEWS = "admin-news"
+
+    fun news(id: String) = "news/$id"
+    fun story(id: String) = "story/$id"
+    fun match(id: String) = "match/$id"
+    fun standings(competitionId: String) = "standings/$competitionId"
+    fun discussion(id: String) = "discussion/$id"
+    fun venuesForMatch(matchId: String) = "venues?matchId=$matchId"
+    fun venue(id: String) = "venue/$id"
+    fun party(id: String) = "party/$id"
+}
+
+/** Bottom navigation tabs. [owns] lists the route prefixes that keep the tab highlighted. */
+private data class Tab(val route: String, val label: String, val icon: ImageVector, val owns: List<String>)
+
+private val TABS = listOf(
+    Tab(Routes.NEWS, "News", Icons.AutoMirrored.Filled.Article, listOf("news", "story")),
+    Tab(Routes.FIXTURES, "Fixtures", Icons.Filled.Event, listOf("fixtures", "match", "standings")),
+    Tab(Routes.VENUES, "Venues", Icons.Filled.Place, listOf("venue", "party")),
+    Tab(Routes.COMMUNITY, "Community", Icons.AutoMirrored.Filled.Chat, listOf("community", "discussion")),
+    Tab(Routes.PROFILE, "Profile", Icons.Filled.Person, listOf("profile", "sign-in", "moderation", "admin")),
+)
+
+fun NavHostController.openTab(route: String) = navigate(route) {
+    popUpTo(graph.findStartDestination().id) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
+}
+
+/** The signed-in user, or null for a guest. Recomposes on sign in / sign out. */
+@Composable
+fun currentSession(): Session? {
+    val session by CulesApp.container.session.session.collectAsState()
+    return session
+}
+
+/**
+ * Wraps an action that needs a signed-in user (comment, vote, review, attend...).
+ * A guest sees "Sign in to continue" with a shortcut to the sign-in screen instead.
+ */
+@Composable
+fun rememberRequireLogin(): (action: () -> Unit) -> Unit {
+    val session = currentSession()
+    val snackbar = LocalSnackbar.current
+    val nav = LocalNav.current
+    val scope = rememberCoroutineScope()
+    return { action ->
+        if (session != null) action()
+        else scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            if (snackbar.showSnackbar("Sign in to continue", actionLabel = "Sign in") == SnackbarResult.ActionPerformed) {
+                nav.navigate(Routes.SIGN_IN)
+            }
+        }
+    }
+}
+
+@Composable
+fun CulesNavHost() {
+    val nav = rememberNavController()
+    val snackbar = remember { SnackbarHostState() }
+    val route = nav.currentBackStackEntryAsState().value?.destination?.route.orEmpty()
+
+    CompositionLocalProvider(LocalNav provides nav, LocalSnackbar provides snackbar) {
+        Scaffold(
+            contentWindowInsets = WindowInsets(0, 0, 0, 0), // each screen's top bar handles the status bar
+            snackbarHost = { SnackbarHost(snackbar) },
+            bottomBar = { BottomBar(route) { nav.openTab(it) } },
+        ) { inner ->
+            NavHost(nav, startDestination = Routes.NEWS, modifier = Modifier.padding(inner).consumeWindowInsets(inner)) {
+                composable(Routes.NEWS) { NewsScreen() }
+                composable(Routes.FIXTURES) { FixturesScreen() }
+                composable(
+                    "venues?matchId={matchId}",
+                    arguments = listOf(navArgument("matchId") { type = NavType.StringType; nullable = true }),
+                ) { VenuesScreen(matchId = it.arguments?.getString("matchId")) }
+                composable(Routes.COMMUNITY) { CommunityScreen() }
+                composable(Routes.PROFILE) { ProfileScreen() }
+                composable(Routes.SIGN_IN) { SignInScreen() }
+                composable(Routes.MODERATION) { ModerationScreen() }
+                composable(Routes.ADMIN_NEWS) { AdminNewsScreen() }
+
+                composable("news/{id}") { NewsDetailScreen(it.id()) }
+                composable("story/{id}") { StoryScreen(it.id()) }
+                composable("match/{id}") { MatchScreen(it.id()) }
+                composable("standings/{id}") { StandingsScreen(it.id()) }
+                composable("discussion/{id}") { DiscussionScreen(it.id()) }
+                composable("venue/{id}") { VenueDetailScreen(it.id()) }
+                composable("party/{id}") { WatchPartyScreen(it.id()) }
+            }
+        }
+    }
+}
+
+/** Bottom bar of the design: always visible, gold pill behind the selected tab. */
+@Composable
+private fun BottomBar(route: String, onSelect: (String) -> Unit) {
+    val current = TABS.firstOrNull { tab -> tab.owns.any { route.startsWith(it) } }
+    HorizontalDivider(color = Line)
+    NavigationBar(containerColor = Color.White) {
+        TABS.forEach { tab ->
+            val selected = tab == current
+            NavigationBarItem(
+                selected = selected,
+                onClick = { onSelect(tab.route) },
+                icon = { Icon(tab.icon, tab.label) },
+                label = { Text(tab.label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) },
+                colors = NavigationBarItemDefaults.colors(
+                    indicatorColor = Gold,
+                    selectedIconColor = Ink,
+                    selectedTextColor = Ink,
+                    unselectedIconColor = Muted,
+                    unselectedTextColor = Muted,
+                ),
+            )
+        }
+    }
+}
+
+private fun NavBackStackEntry.id(): String = requireNotNull(arguments?.getString("id"))

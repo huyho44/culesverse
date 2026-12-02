@@ -1,0 +1,154 @@
+package vn.hcmut.culesverse.data.remote
+
+import retrofit2.Response
+import retrofit2.http.Body
+import retrofit2.http.DELETE
+import retrofit2.http.GET
+import retrofit2.http.PATCH
+import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.Path
+import retrofit2.http.Query
+
+/** Endpoints of the backend controllers (backend/src, *.controller.ts), relative to the base URL ".../api/v1/". */
+interface CulesApi {
+
+    // ----- Identity (FR-15, FR-16) -----
+    @POST("auth/login")
+    suspend fun login(@Body body: LoginRequest): SessionResponse
+
+    @POST("auth/register")
+    suspend fun register(@Body body: RegisterRequest): UserProfile
+
+    @POST("auth/logout")
+    suspend fun logout(@Body body: RefreshRequest): Response<Unit>
+
+    @GET("me")
+    suspend fun me(): UserProfile
+
+    @PATCH("me")
+    suspend fun updateMe(@Body body: UpdateProfileRequest): UserProfile
+
+    // ----- Content (FR-01..03, FR-22) -----
+    @GET("news")
+    suspend fun news(@Query("cursor") cursor: String? = null, @Query("limit") limit: Int = 20): Page<NewsItem>
+
+    @GET("news/{id}")
+    suspend fun newsItem(@Path("id") id: String): NewsItem
+
+    @GET("club")
+    suspend fun club(): ClubProfile
+
+    @GET("history")
+    suspend fun history(@Query("category") category: String? = null): Page<HistoryEntry>
+
+    @GET("stories/today")
+    suspend fun todayStory(): Story
+
+    @GET("stories/{id}")
+    suspend fun story(@Path("id") id: String): Story
+
+    @POST("quizzes/{quizId}/attempts")
+    suspend fun submitQuiz(@Path("quizId") quizId: String, @Body body: QuizAttemptRequest): QuizAttemptResult
+
+    // ----- Match (FR-04..09) -----
+    @GET("matches")
+    suspend fun matches(
+        @Query("status") status: String, // upcoming | live | completed
+        @Query("cursor") cursor: String? = null,
+        @Query("limit") limit: Int = 20,
+    ): Page<MatchSummary>
+
+    @GET("matches/{id}")
+    suspend fun match(@Path("id") id: String): MatchSummary
+
+    @GET("matches/{id}/statistics")
+    suspend fun statistics(@Path("id") id: String): MatchStatistics
+
+    @GET("matches/{id}/events")
+    suspend fun events(@Path("id") id: String): MatchEvents
+
+    @GET("matches/{id}/lineups")
+    suspend fun lineups(@Path("id") id: String): MatchLineups
+
+    @GET("matches/{id}/highlights")
+    suspend fun highlights(@Path("id") id: String): Page<Highlight>
+
+    @GET("competitions/{id}/standings")
+    suspend fun standings(@Path("id") competitionId: String): Standings
+
+    // ----- Venues & watch parties (FR-10..14) -----
+    @GET("venues")
+    suspend fun venues(
+        @Query("city") city: String,
+        @Query("matchId") matchId: String? = null,
+        @Query("limit") limit: Int = 50,
+    ): Page<VenueSummary>
+
+    @GET("venues/{id}")
+    suspend fun venue(@Path("id") id: String): VenueDetail
+
+    @GET("venues/{id}/reviews")
+    suspend fun reviews(@Path("id") venueId: String, @Query("cursor") cursor: String? = null): Page<Review>
+
+    @POST("venues/{id}/reviews")
+    suspend fun createReview(@Path("id") venueId: String, @Body body: ReviewRequest): Review
+
+    @PATCH("reviews/{id}")
+    suspend fun updateReview(@Path("id") reviewId: String, @Body body: ReviewRequest): Review
+
+    @GET("watch-parties")
+    suspend fun watchParties(
+        @Query("matchId") matchId: String? = null,
+        @Query("city") city: String? = null,
+        @Query("cursor") cursor: String? = null,
+    ): Page<WatchParty>
+
+    @GET("watch-parties/{id}")
+    suspend fun watchParty(@Path("id") id: String): WatchParty
+
+    @PUT("watch-parties/{id}/attendance")
+    suspend fun attend(@Path("id") id: String): AttendanceState
+
+    @DELETE("watch-parties/{id}/attendance")
+    suspend fun cancelAttendance(@Path("id") id: String): AttendanceState
+
+    // ----- Community (FR-17..22) -----
+    @GET("discussions")
+    suspend fun discussions(@Query("type") type: String = "TOPIC", @Query("cursor") cursor: String? = null): Page<Discussion>
+
+    @GET("discussions/{id}/comments")
+    suspend fun comments(@Path("id") discussionId: String, @Query("cursor") cursor: String? = null): CommentPage
+
+    @POST("discussions/{id}/comments")
+    suspend fun postComment(@Path("id") discussionId: String, @Body body: CreateCommentRequest): Comment
+
+    @DELETE("comments/{id}")
+    suspend fun deleteComment(@Path("id") commentId: String): Response<Unit>
+
+    @GET("polls")
+    suspend fun polls(@Query("status") status: String? = null, @Query("cursor") cursor: String? = null): Page<Poll>
+
+    @POST("polls/{id}/votes")
+    suspend fun vote(@Path("id") pollId: String, @Body body: VoteRequest): Poll
+
+    // ----- Moderation (FR-23, FR-24) -----
+    @POST("reports")
+    suspend fun report(@Body body: CreateReportRequest): ReportCreated
+
+    @GET("moderation/reports")
+    suspend fun reportQueue(@Query("status") status: String = "PENDING", @Query("cursor") cursor: String? = null): Page<QueuedReport>
+
+    @POST("moderation/reports/{id}/decision")
+    suspend fun decide(@Path("id") reportId: String, @Body body: DecisionRequest): DecisionResult
+
+    // ----- Admin (FR-25) -----
+    @GET("admin/news")
+    suspend fun adminNews(@Query("status") status: String? = null): Page<NewsItem>
+
+    @POST("admin/news")
+    suspend fun createNews(@Body body: CreateNewsRequest): NewsItem
+
+    @PATCH("admin/news/{id}")
+    suspend fun setNewsStatus(@Path("id") id: String, @Body body: StatusRequest): NewsItem
+}
