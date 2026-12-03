@@ -8,13 +8,18 @@ plugins {
 }
 
 // Machine-specific values live in local.properties (never committed):
-//   demo.password=<SEED_ADMIN_PASSWORD from backend/.env>   -> one-tap demo sign-in buttons
-//   api.baseUrl=http://192.168.1.10:3000/api/v1/            -> optional, default is the emulator address
+//   demo.password=<SEED_ADMIN_PASSWORD from backend/.env>   -> one-tap demo sign-in buttons (debug builds only)
+//   api.baseUrl=http://192.168.1.10:3000/api/v1/            -> optional, debug server; default is the emulator address
+//   release.storeFile=C:/Users/<you>/keys/culesverse-release.jks   -> optional, lets `gradlew assembleRelease`
+//   release.storePassword=...  release.keyAlias=...  release.keyPassword=...   sign the APK (keystore never in Git)
 val localProps = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
 fun local(key: String, default: String) = localProps.getProperty(key) ?: default
+
+/** The deployed backend (Render). Release builds only talk HTTPS to it (NFR-05). */
+val releaseBaseUrl = "https://culesverse.onrender.com/api/v1/"
 
 android {
     namespace = "vn.hcmut.culesverse"
@@ -29,15 +34,34 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
+    }
 
-        // 10.0.2.2 is the host computer seen from the Android emulator.
-        buildConfigField("String", "DEFAULT_BASE_URL", "\"${local("api.baseUrl", "http://10.0.2.2:3000/api/v1/")}\"")
-        buildConfigField("String", "DEMO_PASSWORD", "\"${local("demo.password", "")}\"")
+    signingConfigs {
+        // Only when the keystore is configured in local.properties; otherwise the release APK is unsigned
+        // (or sign it with Android Studio: Build > Generate Signed App Bundle / APK).
+        localProps.getProperty("release.storeFile")?.let { path ->
+            create("release") {
+                storeFile = file(path)
+                storePassword = local("release.storePassword", "")
+                keyAlias = local("release.keyAlias", "")
+                keyPassword = local("release.keyPassword", "")
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            // Local backend over plain HTTP (allowed by src/debug/AndroidManifest.xml).
+            // 10.0.2.2 is the host computer seen from the Android emulator.
+            buildConfigField("String", "DEFAULT_BASE_URL", "\"${local("api.baseUrl", "http://10.0.2.2:3000/api/v1/")}\"")
+            buildConfigField("String", "DEMO_PASSWORD", "\"${local("demo.password", "")}\"")
+        }
         release {
             isMinifyEnabled = false
+            buildConfigField("String", "DEFAULT_BASE_URL", "\"$releaseBaseUrl\"")
+            // Never put a password into an APK that leaves this computer (NFR-05): no demo sign-in buttons.
+            buildConfigField("String", "DEMO_PASSWORD", "\"\"")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
     compileOptions {

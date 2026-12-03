@@ -97,6 +97,31 @@ This builds the API image (`Dockerfile`), starts it next to the database, applie
 serves the API on port 3000 (`API_PORT=3100` changes the host port). Seed demo data with
 `docker compose exec api node prisma/seed.ts`. Stop with `docker compose --profile app down`.
 
+### Production deployment (Render + Neon)
+
+The same image runs at **https://culesverse.onrender.com/api/v1/** (health: `/api/v1/health`).
+
+| Part | Service | Settings |
+|---|---|---|
+| Database | Neon (free Postgres) | direct (not pooled) connection string with `sslmode=require` |
+| API | Render web service (free), Docker | Root Directory `backend`, Dockerfile Path `./Dockerfile`, Health Check Path `/api/v1/health`, auto-deploy from `main` |
+
+Environment variables on Render: `NODE_ENV=production`, `PORT=3000`, `DATABASE_URL` (Neon),
+`JWT_ACCESS_SECRET` (at least 32 random characters), `FOOTBALL_API_KEY`, `FOOTBALL_SEASON`, `SYNC_ENABLED`.
+They are entered in the Render dashboard only, never committed. Migrations run when the container starts.
+
+Demo data is seeded once from a developer machine (a new PowerShell window, closed afterwards):
+
+```powershell
+$env:DATABASE_URL = "<Neon connection string>"; $env:SEED_ADMIN_PASSWORD = "<strong password>"
+npx prisma migrate deploy
+node prisma/seed.ts
+```
+
+In production Swagger is off (`/api/docs` returns 404) and plain HTTP is redirected to HTTPS by Render.
+The free instance sleeps after 15 minutes without requests (about one minute to wake up), and the scheduled
+sync does not run while it sleeps.
+
 ## 4. Tests
 
 ```powershell

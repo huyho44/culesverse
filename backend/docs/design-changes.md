@@ -79,6 +79,7 @@ with the reason. Items marked **[spec gap]** fill in behaviour the report left o
 | T-02 | Football data from **API-Football**; development uses season **2024** | The free plan only serves 2022–2024 (report Table 4.4.1 to be updated). The provider sits behind `FootballProvider`, so another source can replace it. |
 | T-03 | Scheduled sync off by default (`SYNC_ENABLED=false`) | Protects the 100 requests/day quota while developers restart the server. |
 | T-04 | `prisma` CLI is a runtime dependency | The Docker container applies pending migrations at start-up (`prisma migrate deploy`). |
+| T-05 | Deployed on **Render** (free Docker web service) with **Neon** (free PostgreSQL); the Android release build points at `https://culesverse.onrender.com/api/v1/` | No cost for the course; both give HTTPS (NFR-05) and the existing Dockerfile runs unchanged. Limitation: the free instance sleeps after 15 minutes idle and takes about a minute to wake, so the first request after a pause exceeds the 8 s app timeout (the app shows its offline banner and Retry). |
 
 ## 5. Android client
 

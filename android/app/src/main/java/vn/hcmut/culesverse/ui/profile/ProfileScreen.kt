@@ -126,8 +126,9 @@ private fun EditProfileDialog(onDismiss: () -> Unit, onSaved: () -> Unit) {
 }
 
 /**
- * Backend address. Emulator: http://10.0.2.2:3000/api/v1/ ;
- * real phone: http://<laptop LAN IP>:3000/api/v1/ (same Wi-Fi).
+ * Backend address. Debug: emulator http://10.0.2.2:3000/api/v1/ (or http://127.0.0.1:3000/api/v1/ with
+ * adb reverse), real phone http://<laptop LAN IP>:3000/api/v1/ (same Wi-Fi).
+ * Release: the deployed https:// server; plain HTTP is blocked there (NFR-05).
  */
 @Composable
 fun ServerDialog(onDismiss: () -> Unit) {

@@ -7,6 +7,9 @@ FC Barcelona fan app – HCMUT, Mobile Application Development, class CC02, grou
 | [backend/](backend/) | REST API (NestJS, PostgreSQL, Prisma). Setup, tests and Docker: see [backend/README.md](backend/README.md) |
 | [android/](android/) | Android app (Kotlin, Jetpack Compose). Setup: see [android/README.md](android/README.md) |
 
+Deployed API: **https://culesverse.onrender.com/api/v1/health**. The Android release build uses it;
+the signed APK is attached to the GitHub Releases of this repository.
+
 Quick start of the backend:
 
 ```powershell

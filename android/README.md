@@ -24,6 +24,37 @@ The emulator reaches the computer at `http://10.0.2.2:3000/api/v1/` (the default
 On a real phone (same Wi-Fi), open **Profile → Server settings** and enter `http://<laptop IP>:3000/api/v1/`.
 Debug builds allow plain HTTP for this; release builds do not.
 
+Android 17 emulators block apps that target API 37 from the local network (10.0.2.2). If the app cannot
+reach the local backend, forward the port with `adb reverse tcp:3000 tcp:3000` and set the server address
+to `http://127.0.0.1:3000/api/v1/`.
+
+## Release build (deployed server)
+
+| Build | Server | Notes |
+|---|---|---|
+| debug | local backend (`api.baseUrl`, default `http://10.0.2.2:3000/api/v1/`) | plain HTTP allowed, demo sign-in buttons if `demo.password` is set |
+| release | `https://culesverse.onrender.com/api/v1/` (set in `app/build.gradle.kts`) | HTTPS only, no demo password inside the APK (NFR-05) |
+
+Signed APK, either way:
+- **Android Studio:** Build → Generate Signed App Bundle / APK → APK → choose or create a keystore → `release`.
+  The APK is written to `app/release/app-release.apk`.
+- **Command line:** put the keystore in `local.properties`, then run `.\gradlew.bat assembleRelease`
+  (APK in `app/build/outputs/apk/release/`):
+  ```properties
+  release.storeFile=C:/Users/<you>/keys/culesverse-release.jks
+  release.storePassword=...
+  release.keyAlias=culesverse
+  release.keyPassword=...
+  ```
+
+Keep the keystore and its passwords outside Git; the same keystore must sign every later version,
+otherwise phones refuse the update. The release and debug builds are signed differently, so uninstall one
+before installing the other. Installers are shared through GitHub Releases, not committed.
+
+The deployed server sleeps after 15 minutes without requests and needs about a minute to wake up, longer
+than the app's 8-second timeout: open `https://culesverse.onrender.com/api/v1/health` in a browser shortly
+before a demo.
+
 ## Code structure
 
 ```
