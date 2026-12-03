@@ -8,7 +8,7 @@ Jetpack Compose client of the CulesVerse API. The UI follows the Figma file "Cul
 | Language / UI | Kotlin, Jetpack Compose, Material 3 |
 | Build | AGP 9.4.1, Gradle 9.9.3, compileSdk 37.1, minSdk 26 |
 | Network | Retrofit 3 + kotlinx.serialization, OkHttp 5 |
-| Storage | DataStore (session and server address), Room (offline cache, NFR-02) |
+| Storage | DataStore (server address; session encrypted with an Android Keystore key, NFR-05), Room (offline cache, NFR-02) |
 
 ## Run it
 
@@ -41,7 +41,8 @@ data/                  how the repositories are implemented
   repository/          *RepositoryImpl: build requests, call CulesApi, map errors (ApiCall.kt),
                        save/read the offline copies (CacheSupport.kt)
   ApiClient.kt         Retrofit setup, token refresh, error parsing
-  SessionStore.kt      tokens + server address (DataStore)
+  SessionStore.kt      session (encrypted) + server address (DataStore)
+  KeystoreCipher.kt    AES-GCM with a key that stays in the Android Keystore (NFR-05)
 CulesApp.kt            AppContainer: creates the data objects (private) and exposes the repositories
 ui/
   Navigation.kt        routes, bottom bar, "sign in to continue" helper
@@ -72,6 +73,11 @@ The cache holds public content only (no tokens, votes or attendance).
 
 To try it on the emulator: open the three tabs once, then `adb reverse --remove tcp:3000` (or stop the
 backend) and restart the app; `adb reverse tcp:3000 tcp:3000` + Retry brings it back online.
+
+## Unit tests
+
+`.\gradlew.bat testDebugUnitTest` runs the JVM tests in `app/src/test` (time zones for NFR-04,
+comment retry ids for FR-18).
 
 Dependency rule: `ui` → `domain` ← `data`. The UI never imports `data`; only `AppContainer` knows the
 implementations. The domain models keep `@Serializable` (a pure-Kotlin annotation) so Retrofit can decode

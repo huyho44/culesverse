@@ -66,7 +66,6 @@ import vn.hcmut.culesverse.ui.theme.Card
 import vn.hcmut.culesverse.ui.theme.Garnet
 import vn.hcmut.culesverse.ui.theme.Line
 import vn.hcmut.culesverse.ui.theme.Muted
-import java.util.UUID
 
 /** FR-17..19: comments with one level of replies, post / reply / delete / report. */
 class DiscussionViewModel(
@@ -97,15 +96,21 @@ class DiscussionViewModel(
         }
     }
 
+    /** One message = its text + the comment it replies to (null for a top-level comment). */
+    private data class Draft(val text: String, val parentId: String?)
+    private val requestIds = RequestIds<Draft>()
+
     /**
-     * The request id is created once per message, so a retry after a lost response
-     * returns the same comment instead of posting it twice (FR-18).
+     * FR-18: a retry of the same message reuses its clientRequestId (see [RequestIds]), so a retry after
+     * a lost response returns the comment already created instead of posting it twice.
+     * On failure the composer keeps the text, and pressing Send again is the retry.
      */
     fun post(text: String, parentId: String?, onResult: (ok: Boolean, error: String?) -> Unit) {
-        val requestId = UUID.randomUUID().toString()
+        val draft = Draft(text, parentId)
+        val requestId = requestIds.idFor(draft)
         viewModelScope.launch {
             communityRepo.postComment(id, requestId, text, parentId)
-                .onSuccess { onResult(true, null); load() }
+                .onSuccess { requestIds.sent(draft); onResult(true, null); load() }
                 .onFailure { onResult(false, it.message) }
         }
     }
@@ -170,7 +175,8 @@ fun DiscussionScreen(id: String) {
                         requireLogin {} // shows "Sign in to continue"
                     } else {
                         vm.post(text, replyTo?.id) { ok, error ->
-                            if (ok) replyTo = null else message(error ?: "Could not post")
+                            if (ok) replyTo = null
+                            else message("${error ?: "Could not post"}\nYour text is kept: tap Send to retry.")
                             done(ok)
                         }
                     }
