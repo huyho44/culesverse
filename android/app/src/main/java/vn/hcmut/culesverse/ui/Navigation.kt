@@ -43,6 +43,7 @@ import kotlinx.coroutines.launch
 import vn.hcmut.culesverse.CulesApp
 import vn.hcmut.culesverse.domain.model.Session
 import vn.hcmut.culesverse.ui.admin.AdminNewsScreen
+import vn.hcmut.culesverse.ui.admin.AdminVenuesScreen
 import vn.hcmut.culesverse.ui.common.LocalSnackbar
 import vn.hcmut.culesverse.ui.community.CommunityScreen
 import vn.hcmut.culesverse.ui.community.DiscussionScreen
@@ -76,6 +77,7 @@ object Routes {
     const val SIGN_IN = "sign-in"
     const val MODERATION = "moderation"
     const val ADMIN_NEWS = "admin-news"
+    const val ADMIN_VENUES = "admin-venues"
 
     fun news(id: String) = "news/$id"
     fun story(id: String) = "story/$id"
@@ -156,6 +158,7 @@ fun CulesNavHost() {
                 composable(Routes.SIGN_IN) { SignInScreen() }
                 composable(Routes.MODERATION) { ModerationScreen() }
                 composable(Routes.ADMIN_NEWS) { AdminNewsScreen() }
+                composable(Routes.ADMIN_VENUES) { AdminVenuesScreen() }
 
                 composable("news/{id}") { NewsDetailScreen(it.id()) }
                 composable("story/{id}") { StoryScreen(it.id()) }

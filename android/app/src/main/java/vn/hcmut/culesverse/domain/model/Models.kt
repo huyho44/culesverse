@@ -407,3 +407,62 @@ data class NewsDraft(
     val sourceUrl: String? = null,
     val isOfficial: Boolean = false,
 )
+
+/** A venue as administrators see it: any status, drafts included (FR-26). */
+@Serializable
+data class AdminVenue(
+    val id: String,
+    val name: String,
+    val address: String? = null,
+    val city: String,
+    val area: String? = null,
+    val latitude: Double,
+    val longitude: Double,
+    val phone: String? = null,
+    val status: String, // DRAFT | PUBLISHED | WITHDRAWN
+    val reviewCount: Int = 0,
+    val createdAt: String,
+)
+
+/** A venue an administrator is about to create (saved as a DRAFT first). */
+data class VenueDraft(
+    val name: String,
+    val address: String,
+    val city: String,
+    val area: String?,
+    val latitude: Double,
+    val longitude: Double,
+    val phone: String?,
+)
+
+@Serializable
+data class TeamName(val name: String)
+
+@Serializable
+data class AdminPartyMatch(val id: String, val kickoffAt: String, val homeTeam: TeamName, val awayTeam: TeamName)
+
+@Serializable
+data class AdminPartyVenue(val id: String, val name: String, val city: String, val status: String)
+
+/** A watch party as administrators see it. [venue] and [match] are only sent in the list. */
+@Serializable
+data class AdminWatchParty(
+    val id: String,
+    val title: String,
+    val startsAt: String,
+    val capacity: Int? = null,
+    val attendeeCount: Int = 0,
+    val status: String, // DRAFT | PUBLISHED | WITHDRAWN (withdrawn = "cancelled" for registered fans)
+    val venue: AdminPartyVenue? = null,
+    val match: AdminPartyMatch? = null,
+)
+
+/** A watch party an administrator is about to create. [startsAt]: ISO 8601 UTC, in the future. */
+data class WatchPartyDraft(
+    val venueId: String,
+    val matchId: String,
+    val title: String,
+    val startsAt: String,
+    val organizerName: String?,
+    val capacity: Int?,
+)

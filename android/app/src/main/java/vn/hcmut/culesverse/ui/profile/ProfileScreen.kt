@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
@@ -73,7 +74,10 @@ fun ProfileScreen() {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             NavRow(Icons.Filled.Person, "Edit profile") { editing = true }
             if (session.role == "MODERATOR") NavRow(Icons.Filled.Flag, "Report queue (moderators)") { nav.navigate(Routes.MODERATION) }
-            if (session.role == "ADMIN") NavRow(Icons.AutoMirrored.Filled.Article, "Manage news (admins)") { nav.navigate(Routes.ADMIN_NEWS) }
+            if (session.role == "ADMIN") {
+                NavRow(Icons.AutoMirrored.Filled.Article, "Manage news (admins)") { nav.navigate(Routes.ADMIN_NEWS) }
+                NavRow(Icons.Filled.Place, "Manage venues & watch parties (admins)") { nav.navigate(Routes.ADMIN_VENUES) }
+            }
             NavRow(Icons.Filled.Dns, "Server settings") { showServer = true }
             Spacer(Modifier.height(16.dp))
             BorderButton("Sign out", color = Garnet, onClick = {

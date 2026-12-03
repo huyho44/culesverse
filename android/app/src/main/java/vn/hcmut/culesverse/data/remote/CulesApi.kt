@@ -143,7 +143,7 @@ interface CulesApi {
     @POST("moderation/reports/{id}/decision")
     suspend fun decide(@Path("id") reportId: String, @Body body: DecisionRequest): DecisionResult
 
-    // ----- Admin (FR-25) -----
+    // ----- Admin (FR-25, FR-26) -----
     @GET("admin/news")
     suspend fun adminNews(@Query("status") status: String? = null): Page<NewsItem>
 
@@ -152,4 +152,22 @@ interface CulesApi {
 
     @PATCH("admin/news/{id}")
     suspend fun setNewsStatus(@Path("id") id: String, @Body body: StatusRequest): NewsItem
+
+    @GET("admin/venues")
+    suspend fun adminVenues(@Query("status") status: String? = null, @Query("limit") limit: Int = 50): Page<AdminVenue>
+
+    @POST("admin/venues")
+    suspend fun createVenue(@Body body: CreateVenueRequest): AdminVenue
+
+    @PATCH("admin/venues/{id}")
+    suspend fun setVenueStatus(@Path("id") id: String, @Body body: StatusRequest): AdminVenue
+
+    @GET("admin/watch-parties")
+    suspend fun adminWatchParties(@Query("status") status: String? = null, @Query("limit") limit: Int = 50): Page<AdminWatchParty>
+
+    @POST("admin/watch-parties")
+    suspend fun createWatchParty(@Body body: CreateWatchPartyRequest): AdminWatchParty
+
+    @PATCH("admin/watch-parties/{id}")
+    suspend fun setWatchPartyStatus(@Path("id") id: String, @Body body: StatusRequest): AdminWatchParty
 }

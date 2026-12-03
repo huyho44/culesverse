@@ -73,7 +73,8 @@ import vn.hcmut.culesverse.ui.theme.Green
 import vn.hcmut.culesverse.ui.theme.Muted
 
 /** Cities that have venues in the seed data. */
-private val CITIES = listOf("Ho Chi Minh City", "Hanoi")
+/** Cities with venues. The admin venue form offers the same list, so a new venue shows up under one of them. */
+val CITIES = listOf("Ho Chi Minh City", "Hanoi")
 
 /**
  * FR-10: venues of a city. Optional match filter ("This match"): venues screening it come first.

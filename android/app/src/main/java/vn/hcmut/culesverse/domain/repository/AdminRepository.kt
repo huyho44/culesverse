@@ -1,9 +1,16 @@
 package vn.hcmut.culesverse.domain.repository
 
+import vn.hcmut.culesverse.domain.model.AdminVenue
+import vn.hcmut.culesverse.domain.model.AdminWatchParty
 import vn.hcmut.culesverse.domain.model.NewsDraft
 import vn.hcmut.culesverse.domain.model.NewsItem
+import vn.hcmut.culesverse.domain.model.VenueDraft
+import vn.hcmut.culesverse.domain.model.WatchPartyDraft
 
-/** FR-25: administrators create news as drafts, then publish or withdraw them. */
+/**
+ * FR-25 news, FR-26 venues and watch parties. Everything is created as a DRAFT,
+ * then published or withdrawn; withdrawing hides it from public browsing.
+ */
 interface AdminRepository {
     /** [status]: DRAFT | PUBLISHED | WITHDRAWN. */
     suspend fun news(status: String): Result<List<NewsItem>>
@@ -11,4 +18,20 @@ interface AdminRepository {
     suspend fun createNews(draft: NewsDraft): Result<NewsItem>
 
     suspend fun setNewsStatus(id: String, status: String): Result<NewsItem>
+
+    /** Newest first (first 50). */
+    suspend fun venues(status: String): Result<List<AdminVenue>>
+
+    suspend fun createVenue(draft: VenueDraft): Result<AdminVenue>
+
+    suspend fun setVenueStatus(id: String, status: String): Result<AdminVenue>
+
+    /** Newest first (first 50), with venue and match names. */
+    suspend fun watchParties(status: String): Result<List<AdminWatchParty>>
+
+    /** Rejected with 400 when the venue or match does not exist, or when [WatchPartyDraft.startsAt] is not in the future. */
+    suspend fun createWatchParty(draft: WatchPartyDraft): Result<AdminWatchParty>
+
+    /** WITHDRAWN: fans who registered see the party as cancelled. */
+    suspend fun setWatchPartyStatus(id: String, status: String): Result<AdminWatchParty>
 }

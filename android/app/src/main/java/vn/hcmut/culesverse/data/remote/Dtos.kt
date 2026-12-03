@@ -87,3 +87,24 @@ data class CreateNewsRequest(
 
 @Serializable
 data class StatusRequest(val status: String)
+
+@Serializable
+data class CreateVenueRequest(
+    val name: String,
+    val address: String,
+    val city: String,
+    val area: String? = null,
+    val latitude: Double,
+    val longitude: Double,
+    val phone: String? = null,
+)
+
+@Serializable
+data class CreateWatchPartyRequest(
+    val venueId: String,
+    val matchId: String,
+    val title: String,
+    val startsAt: String,
+    val organizerName: String? = null,
+    val capacity: Int? = null,
+)
