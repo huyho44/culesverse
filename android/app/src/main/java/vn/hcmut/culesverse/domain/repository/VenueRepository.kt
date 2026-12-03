@@ -1,6 +1,8 @@
 package vn.hcmut.culesverse.domain.repository
 
 import vn.hcmut.culesverse.domain.model.AttendanceState
+import vn.hcmut.culesverse.domain.model.Cached
+import vn.hcmut.culesverse.domain.model.CityVenues
 import vn.hcmut.culesverse.domain.model.Review
 import vn.hcmut.culesverse.domain.model.VenueDetail
 import vn.hcmut.culesverse.domain.model.VenueSummary
@@ -10,6 +12,12 @@ import vn.hcmut.culesverse.domain.model.WatchParty
 interface VenueRepository {
     /** Published venues of [city]; with [matchId], venues screening that match come first (C-04). */
     suspend fun venues(city: String, matchId: String? = null): Result<List<VenueSummary>>
+
+    /**
+     * The venues saved by the last successful refresh without a match filter, with their city
+     * (the last city the user opened); null if there is none (NFR-02).
+     */
+    suspend fun savedVenues(): Cached<CityVenues>?
 
     suspend fun venue(id: String): Result<VenueDetail>
 

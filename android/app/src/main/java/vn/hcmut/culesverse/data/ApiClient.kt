@@ -17,7 +17,11 @@ import vn.hcmut.culesverse.data.remote.RefreshRequest
 import vn.hcmut.culesverse.data.remote.SessionResponse
 import vn.hcmut.culesverse.domain.model.ApiError
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.util.concurrent.TimeUnit
+
+/** NFR-03: a request that takes longer than this fails, so the screen can offer Retry. */
+const val REQUEST_TIMEOUT_S = 8L
 
 val AppJson = Json {
     ignoreUnknownKeys = true // the backend may add fields (design-changes.md A-xx) without breaking the app
@@ -39,6 +43,8 @@ fun Throwable.toApiError(): ApiError = when (this) {
             httpStatus = code(),
         )
     }
+    // NFR-03: no answer within REQUEST_TIMEOUT_S (OkHttp throws InterruptedIOException "timeout")
+    is InterruptedIOException -> ApiError("TIMEOUT", "The server did not answer within $REQUEST_TIMEOUT_S seconds.")
     is IOException -> ApiError("NETWORK", "Cannot reach the server. Check the server address in Profile → Server settings.")
     else -> ApiError("UNKNOWN", message ?: toString())
 }
@@ -57,13 +63,12 @@ class ApiClient(private val store: SessionStore) {
 
     /** Plain client used only for /auth/refresh (no auth interceptor, avoids recursion). */
     private val bareClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
+        .callTimeout(REQUEST_TIMEOUT_S, TimeUnit.SECONDS)
         .build()
 
+    // callTimeout limits the whole call (connect, token refresh, send, wait, read the body).
     private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
+        .callTimeout(REQUEST_TIMEOUT_S, TimeUnit.SECONDS)
         .addInterceptor(AuthInterceptor())
         .apply {
             if (BuildConfig.DEBUG) {

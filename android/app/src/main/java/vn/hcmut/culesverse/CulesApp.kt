@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import vn.hcmut.culesverse.data.ApiClient
 import vn.hcmut.culesverse.data.SessionStore
+import vn.hcmut.culesverse.data.local.CacheDatabase
 import vn.hcmut.culesverse.data.repository.AdminRepositoryImpl
 import vn.hcmut.culesverse.data.repository.AuthRepositoryImpl
 import vn.hcmut.culesverse.data.repository.CommunityRepositoryImpl
@@ -30,12 +31,13 @@ class AppContainer(app: Application) {
     private val appScope = CoroutineScope(SupervisorJob())
     private val store = SessionStore(app, appScope)
     private val client = ApiClient(store)
+    private val cache = CacheDatabase.create(app).cacheDao() // offline copies of news, fixtures, venues
 
     val auth: AuthRepository = AuthRepositoryImpl(client, store)
     val settings: SettingsRepository = SettingsRepositoryImpl(store)
-    val content: ContentRepository = ContentRepositoryImpl(client)
-    val matches: MatchRepository = MatchRepositoryImpl(client)
-    val venues: VenueRepository = VenueRepositoryImpl(client)
+    val content: ContentRepository = ContentRepositoryImpl(client, cache)
+    val matches: MatchRepository = MatchRepositoryImpl(client, cache)
+    val venues: VenueRepository = VenueRepositoryImpl(client, cache)
     val community: CommunityRepository = CommunityRepositoryImpl(client)
     val moderation: ModerationRepository = ModerationRepositoryImpl(client)
     val admin: AdminRepository = AdminRepositoryImpl(client)
