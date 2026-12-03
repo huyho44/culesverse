@@ -46,7 +46,7 @@ import vn.hcmut.culesverse.ui.common.Screen
 import vn.hcmut.culesverse.ui.common.StateContent
 import vn.hcmut.culesverse.ui.common.UiState
 import vn.hcmut.culesverse.ui.common.formatDateTime
-import vn.hcmut.culesverse.ui.common.formatTime
+import vn.hcmut.culesverse.ui.common.formatTimeWithZone
 import vn.hcmut.culesverse.ui.common.rememberMessage
 import vn.hcmut.culesverse.ui.rememberRequireLogin
 import vn.hcmut.culesverse.ui.theme.Blue
@@ -104,7 +104,7 @@ fun WatchPartyScreen(id: String) {
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(p.venue.name, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            Text("${p.venue.area ?: p.venue.city}  |  Starts ${formatTime(p.startsAt)}", color = Muted, fontSize = 12.sp)
+                            Text("${p.venue.area ?: p.venue.city}  |  Starts ${formatTimeWithZone(p.startsAt)}", color = Muted, fontSize = 12.sp)
                         }
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Muted)
                     }

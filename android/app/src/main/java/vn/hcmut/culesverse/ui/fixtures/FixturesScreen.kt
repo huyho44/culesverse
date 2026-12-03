@@ -43,6 +43,7 @@ import vn.hcmut.culesverse.ui.common.formatDay
 import vn.hcmut.culesverse.ui.common.formatTime
 import vn.hcmut.culesverse.ui.common.isBarca
 import vn.hcmut.culesverse.ui.common.loadMoreItem
+import vn.hcmut.culesverse.ui.common.zoneLabel
 import vn.hcmut.culesverse.ui.theme.Blue
 import vn.hcmut.culesverse.ui.theme.Garnet
 import vn.hcmut.culesverse.ui.theme.Gold
@@ -111,7 +112,7 @@ private fun FeaturedMatch(m: MatchSummary, label: String, onClick: () -> Unit) {
             TeamColumn(m.homeTeam.name) { Crest(m.homeTeam, 48.dp) }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(scoreOrTime(m), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                Text("${formatDay(m.kickoffAt)}, GMT+7", color = Color.White, fontSize = 12.sp)
+                Text("${formatDay(m.kickoffAt)}, ${zoneLabel(m.kickoffAt)}", color = Color.White, fontSize = 12.sp)
             }
             TeamColumn(m.awayTeam.name) { Crest(m.awayTeam, 48.dp) }
         }
@@ -153,11 +154,11 @@ private fun MatchRow(m: MatchSummary, onClick: () -> Unit) {
     }
 }
 
-/** Small text under the time: GMT+7 for future matches, otherwise the match state. */
+/** Small text under the time: the time-zone label ("GMT+7") for future matches, otherwise the match state (NFR-04). */
 fun statusNote(m: MatchSummary) = when (m.status) {
     "LIVE" -> "LIVE"
     "FINISHED" -> "Full time"
     "POSTPONED" -> "Postponed"
     "CANCELLED" -> "Cancelled"
-    else -> "GMT+7"
+    else -> zoneLabel(m.kickoffAt)
 }

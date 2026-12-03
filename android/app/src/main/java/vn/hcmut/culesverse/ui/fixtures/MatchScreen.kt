@@ -61,6 +61,7 @@ import vn.hcmut.culesverse.ui.common.StateContent
 import vn.hcmut.culesverse.ui.common.formatDate
 import vn.hcmut.culesverse.ui.common.formatTime
 import vn.hcmut.culesverse.ui.common.humanize
+import vn.hcmut.culesverse.ui.common.zoneLabel
 import vn.hcmut.culesverse.ui.theme.Blue
 import vn.hcmut.culesverse.ui.theme.Garnet
 import vn.hcmut.culesverse.ui.theme.Line
@@ -172,7 +173,7 @@ private fun matchState(m: MatchSummary) = when (m.status) {
     "LIVE" -> "Live"
     "POSTPONED" -> "Postponed"
     "CANCELLED" -> "Cancelled"
-    else -> "Kick-off GMT+7"
+    else -> "Kick-off ${zoneLabel(m.kickoffAt)}"
 }
 
 /** "62%  Possession  38%" with a bar showing the home share. Missing values show "–" (never 0). */
