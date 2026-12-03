@@ -72,7 +72,12 @@ class ApiClient(private val store: SessionStore) {
         .addInterceptor(AuthInterceptor())
         .apply {
             if (BuildConfig.DEBUG) {
-                addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BASIC })
+                // Debug only. BASIC logs the request/response lines, never bodies, so tokens are not logged
+                // (NFR-05); Authorization is redacted in case someone raises the level to HEADERS.
+                addInterceptor(HttpLoggingInterceptor().apply {
+                    level = HttpLoggingInterceptor.Level.BASIC
+                    redactHeader("Authorization")
+                })
             }
         }
         .build()
