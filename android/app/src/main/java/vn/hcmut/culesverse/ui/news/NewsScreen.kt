@@ -67,7 +67,9 @@ import vn.hcmut.culesverse.ui.theme.Card
 import vn.hcmut.culesverse.ui.theme.Garnet
 import vn.hcmut.culesverse.ui.theme.Muted
 
-class NewsViewModel(repo: ContentRepository) : PagedViewModel<NewsItem>({ cursor -> repo.news(cursor) })
+/** FR-01 + NFR-02: the saved first page shows at once, then it is refreshed from the server. */
+class NewsViewModel(repo: ContentRepository) :
+    PagedViewModel<NewsItem>(loader = { cursor -> repo.news(cursor) }, saved = { repo.savedNews() })
 class HistoryViewModel(repo: ContentRepository) : LoadViewModel<List<HistoryEntry>>({ repo.history() })
 class NewsDetailViewModel(id: String, repo: ContentRepository) : LoadViewModel<NewsItem>({ repo.newsItem(id) })
 

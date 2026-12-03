@@ -79,3 +79,13 @@ with the reason. Items marked **[spec gap]** fill in behaviour the report left o
 | T-02 | Football data from **API-Football**; development uses season **2024** | The free plan only serves 2022–2024 (report Table 4.4.1 to be updated). The provider sits behind `FootballProvider`, so another source can replace it. |
 | T-03 | Scheduled sync off by default (`SYNC_ENABLED=false`) | Protects the 100 requests/day quota while developers restart the server. |
 | T-04 | `prisma` CLI is a runtime dependency | The Docker container applies pending migrations at start-up (`prisma migrate deploy`). |
+
+## 5. Android client
+
+| # | Change | Reason |
+|---|---|---|
+| M-01 | Manual dependency injection (`AppContainer` in `CulesApp.kt`) instead of Hilt; ViewModels call the repository interfaces directly (no use-case classes) | Small team and app: one file shows every object the app creates, and the domain layer (models + repository interfaces) still keeps the UI away from Retrofit and Room. ViewModels take interfaces, so tests can pass fakes. |
+| M-02 | The last selected city is remembered by the venue cache (`cached_venues.city`), not a separate DataStore key | Report 5.1.4 keeps "venues of the last selected city"; storing the city with those rows means the Venues screen reopens on that city offline without a second store that could disagree. |
+| M-03 | `sync_state.last_success_at` / `last_attempt_at` are epoch milliseconds (SQLite INTEGER) | SQLite has no timestamp type; the values are only compared and shown as "x min ago". |
+| M-04 | `cached_matches` key is (`list_key`, `id`) with `list_key` = upcoming / live / completed | One saved first page per Fixtures tab; a match that moved to another tab can still be in the older copy of its previous tab. |
+| M-05 | One 8-second OkHttp `callTimeout` for every request (NFR-03), reported as error code `TIMEOUT` | Covers connect, token refresh and reading the body together, so no screen waits longer than 8 s before offering Retry. |

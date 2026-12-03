@@ -43,5 +43,8 @@ fun formatRelative(iso: String?): String {
     }
 }
 
+/** Same as above for an epoch-millisecond time, e.g. when cached data was saved. */
+fun formatRelative(epochMs: Long): String = formatRelative(Instant.ofEpochMilli(epochMs).toString())
+
 /** POSSESSION -> Possession, SHOTS_ON_TARGET -> Shots on target. */
 fun humanize(code: String): String = code.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }

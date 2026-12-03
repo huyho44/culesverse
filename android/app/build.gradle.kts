@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp) // runs the Room annotation processor (generates the DAO code)
 }
 
 // Machine-specific values live in local.properties (never committed):
@@ -71,4 +72,9 @@ dependencies {
     implementation(libs.okhttp.logging)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+
+    // Offline cache of news, fixtures and venues (NFR-02, report Table 5.1.3)
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
 }

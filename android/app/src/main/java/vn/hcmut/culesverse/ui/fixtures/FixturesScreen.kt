@@ -48,9 +48,12 @@ import vn.hcmut.culesverse.ui.theme.Garnet
 import vn.hcmut.culesverse.ui.theme.Gold
 import vn.hcmut.culesverse.ui.theme.Muted
 
-/** FR-04: one paginated list per tab; the backend tab names are upcoming | live | completed. */
+/**
+ * FR-04: one paginated list per tab; the backend tab names are upcoming | live | completed.
+ * NFR-02: each tab shows its saved first page at once, then refreshes it.
+ */
 class FixtureListViewModel(status: String, repo: MatchRepository) :
-    PagedViewModel<MatchSummary>({ cursor -> repo.matches(status, cursor) })
+    PagedViewModel<MatchSummary>(loader = { cursor -> repo.matches(status, cursor) }, saved = { repo.savedMatches(status) })
 
 private val TABS = listOf("upcoming" to "Upcoming", "live" to "Live", "completed" to "Completed")
 

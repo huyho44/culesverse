@@ -46,10 +46,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import vn.hcmut.culesverse.CulesApp
+import vn.hcmut.culesverse.domain.model.Cached
 import vn.hcmut.culesverse.domain.model.MatchSummary
 import vn.hcmut.culesverse.domain.model.VenueSummary
 import vn.hcmut.culesverse.domain.repository.MatchRepository
@@ -64,6 +66,9 @@ import vn.hcmut.culesverse.ui.common.Screen
 import vn.hcmut.culesverse.ui.common.StateContent
 import vn.hcmut.culesverse.ui.common.UiState
 import vn.hcmut.culesverse.ui.common.asApiError
+import vn.hcmut.culesverse.ui.common.asRefreshingState
+import vn.hcmut.culesverse.ui.common.failedWith
+import vn.hcmut.culesverse.ui.common.reloading
 import vn.hcmut.culesverse.ui.common.formatDay
 import vn.hcmut.culesverse.ui.common.rememberMessage
 import vn.hcmut.culesverse.ui.theme.Blue
@@ -72,13 +77,14 @@ import vn.hcmut.culesverse.ui.theme.Garnet
 import vn.hcmut.culesverse.ui.theme.Green
 import vn.hcmut.culesverse.ui.theme.Muted
 
-/** Cities that have venues in the seed data. */
 /** Cities with venues. The admin venue form offers the same list, so a new venue shows up under one of them. */
 val CITIES = listOf("Ho Chi Minh City", "Hanoi")
 
 /**
  * FR-10: venues of a city. Optional match filter ("This match"): venues screening it come first.
  * Only the city goes to the server; the device location is used locally for distances (NFR-07).
+ * NFR-02: without a match filter the list saved on the device shows first (and the screen opens on
+ * its city), then it is refreshed; a failed refresh keeps it on screen (NFR-03).
  */
 class VenuesViewModel(
     matchId: String?,
@@ -93,23 +99,36 @@ class VenuesViewModel(
     var match by mutableStateOf<MatchSummary?>(null) // the selected match, or null for no filter
         private set
     private var matchId: String? = matchId
+    private var firstLoad = true
+    private var job: Job? = null
 
     init { load() }
 
-    fun load() {
-        _state.value = UiState.Loading
-        viewModelScope.launch {
+    /** Retry keeps the list on screen; changing the city or the filter clears it first ([clear]). */
+    fun load(clear: Boolean = false) {
+        job?.cancel()
+        _state.value = if (clear) UiState.Loading else _state.value.reloading()
+        job = viewModelScope.launch {
             val id = matchId
+            if (id == null && _state.value is UiState.Loading) showSaved()
+            firstLoad = false
             if (id != null && match?.id != id) match = matchRepo.match(id).getOrNull()
             venueRepo.venues(city, id)
                 .onSuccess { _state.value = UiState.Success(it) }
-                .onFailure { _state.value = UiState.Error(it.asApiError()) }
+                .onFailure { _state.value = _state.value.failedWith(it.asApiError()) }
         }
     }
 
+    private suspend fun showSaved() {
+        val saved = venueRepo.savedVenues() ?: return
+        if (firstLoad) city = saved.data.city // reopen on the last city the user looked at
+        if (saved.data.city == city) _state.value = Cached(saved.data.venues, saved.savedAt).asRefreshingState()
+    }
+
     fun changeCity(newCity: String) {
+        firstLoad = false
         city = newCity
-        load()
+        load(clear = true)
     }
 
     /** "This match": filter by the next Barça match, or remove the filter. */
@@ -117,14 +136,14 @@ class VenuesViewModel(
         if (matchId != null) {
             matchId = null
             match = null
-            load()
+            load(clear = true)
             return
         }
         viewModelScope.launch {
             val next = matchRepo.matches("upcoming", limit = 1).getOrNull()?.items?.firstOrNull()
             matchId = next?.id
             match = next
-            load()
+            load(clear = true)
         }
     }
 }
@@ -161,7 +180,7 @@ fun VenuesScreen(matchId: String?) {
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
-        StateContent(state, vm::load, errorTitle = "Could not load venues") { venues ->
+        StateContent(state, { vm.load() }, errorTitle = "Could not load venues") { venues ->
             if (venues.isEmpty()) {
                 EmptyState(
                     Icons.Filled.Place, "No venues found",

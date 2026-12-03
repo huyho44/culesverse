@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
@@ -36,6 +37,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -67,6 +69,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import vn.hcmut.culesverse.domain.model.ApiError
 import vn.hcmut.culesverse.domain.model.Team
 import vn.hcmut.culesverse.ui.theme.Blue
 import vn.hcmut.culesverse.ui.theme.Card
@@ -149,13 +152,49 @@ fun Screen(
 // Loading / empty / error states (Figma "Screen states" S1–S3)
 // =====================================================================
 
-/** Shows a skeleton while loading, an error with Retry, or the content. */
+/**
+ * Shows a skeleton while loading, an error with Retry, or the content.
+ * NFR-02/03: while the content reloads a thin progress bar runs above it; if the reload failed the
+ * content stays and a banner says since when it is shown, with Retry.
+ */
 @Composable
 fun <T> StateContent(state: UiState<T>, onRetry: () -> Unit, errorTitle: String = "Could not load data", content: @Composable (T) -> Unit) {
     when (state) {
         is UiState.Loading -> LoadingSkeleton()
-        is UiState.Error -> ErrorState(errorTitle, state.error.message, onRetry)
-        is UiState.Success -> content(state.data)
+        is UiState.Error -> when (state.error.code) {
+            // NFR-02: nothing saved on the device and no connection
+            "NETWORK" -> ErrorState("You're offline", "Nothing saved on this device yet.\n${state.error.message}", onRetry)
+            "TIMEOUT" -> ErrorState("The server is not responding", state.error.message, onRetry)
+            else -> ErrorState(errorTitle, state.error.message, onRetry)
+        }
+        // Always the same Column, so the list keeps its scroll position when the banner appears.
+        is UiState.Success -> Column {
+            if (state.refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
+            state.refreshError?.let { RefreshBanner(it, state.updatedAt, onRetry) }
+            content(state.data)
+        }
+    }
+}
+
+/** NFR-03: "You're offline · Showing data from 12 min ago · Retry" above content that could not be refreshed. */
+@Composable
+fun RefreshBanner(error: ApiError, updatedAt: Long, onRetry: () -> Unit) {
+    val title = when (error.code) {
+        "NETWORK" -> "You're offline"
+        "TIMEOUT" -> "The server is not responding"
+        else -> "Could not refresh"
+    }
+    Row(
+        Modifier.fillMaxWidth().background(Color(0xFFFFF4E5)).padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.CloudOff, null, tint = Garnet, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text("Showing data from ${formatRelative(updatedAt)}", color = Muted, fontSize = 12.sp)
+        }
+        TextButton(onClick = onRetry) { Text("Retry") }
     }
 }
 
