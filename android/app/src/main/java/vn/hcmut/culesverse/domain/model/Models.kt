@@ -1,11 +1,13 @@
-package vn.hcmut.culesverse.data.remote
+package vn.hcmut.culesverse.domain.model
 
 import kotlinx.serialization.Serializable
 
 /*
- * JSON shapes of the CulesVerse API (backend/src, mappers and services). Field names match the backend exactly.
- * Timestamps stay ISO 8601 strings and are formatted in ui/common/Format.kt.
+ * The app's data: what the screens show and what the repositories return.
+ * Field names match the backend JSON exactly, so Retrofit can decode straight into these classes
+ * (that is the only reason for @Serializable here: a pure-Kotlin annotation, no Android or Retrofit type).
  * A value the backend sends as null is "not supplied" (never 0): keep it nullable here.
+ * Timestamps stay ISO 8601 strings and are formatted in ui/common/Format.kt.
  */
 
 // ---------- Common ----------
@@ -15,38 +17,9 @@ import kotlinx.serialization.Serializable
 data class Page<T>(val items: List<T> = emptyList(), val nextCursor: String? = null)
 
 @Serializable
-data class ErrorBody(val error: ErrorInfo? = null, val requestId: String? = null)
-
-@Serializable
-data class ErrorInfo(val code: String, val message: String, val details: List<ErrorDetail>? = null)
-
-@Serializable
-data class ErrorDetail(val field: String, val issue: String)
-
-@Serializable
 data class Author(val id: String, val displayName: String)
 
 // ---------- Identity ----------
-
-@Serializable
-data class LoginRequest(val email: String, val password: String)
-
-@Serializable
-data class RegisterRequest(val email: String, val password: String, val displayName: String)
-
-@Serializable
-data class RefreshRequest(val refreshToken: String)
-
-@Serializable
-data class SessionUser(val id: String, val displayName: String, val role: String)
-
-@Serializable
-data class SessionResponse(
-    val accessToken: String,
-    val accessTokenExpiresIn: Long,
-    val refreshToken: String,
-    val user: SessionUser,
-)
 
 @Serializable
 data class UserProfile(
@@ -58,9 +31,6 @@ data class UserProfile(
     val role: String,
     val createdAt: String,
 )
-
-@Serializable
-data class UpdateProfileRequest(val displayName: String? = null, val city: String? = null)
 
 // ---------- Content ----------
 
@@ -128,12 +98,6 @@ data class MyAttempt(
 
 @Serializable
 data class QuizReview(val questionId: String, val correctOptionId: String? = null, val explanation: String? = null)
-
-@Serializable
-data class QuizAnswer(val questionId: String, val optionId: String)
-
-@Serializable
-data class QuizAttemptRequest(val answers: List<QuizAnswer>)
 
 @Serializable
 data class QuizAttemptResult(
@@ -318,9 +282,6 @@ data class Review(
 )
 
 @Serializable
-data class ReviewRequest(val rating: Int, val content: String?)
-
-@Serializable
 data class PartyVenue(
     val id: String,
     val name: String,
@@ -384,9 +345,6 @@ data class CommentPage(
 )
 
 @Serializable
-data class CreateCommentRequest(val clientRequestId: String, val content: String, val parentId: String? = null)
-
-@Serializable
 data class PollOption(val id: String, val label: String, val voteCount: Int? = null)
 
 @Serializable
@@ -403,13 +361,7 @@ data class Poll(
     val options: List<PollOption>,
 )
 
-@Serializable
-data class VoteRequest(val optionId: String)
-
 // ---------- Moderation ----------
-
-@Serializable
-data class CreateReportRequest(val targetType: String, val targetId: String, val reason: String, val note: String? = null)
 
 @Serializable
 data class ReportCreated(val id: String, val status: String, val createdAt: String)
@@ -442,15 +394,12 @@ data class QueuedReport(
 )
 
 @Serializable
-data class DecisionRequest(val action: String, val note: String? = null)
-
-@Serializable
 data class DecisionResult(val reportId: String, val status: String, val alsoResolvedReportIds: List<String> = emptyList())
 
 // ---------- Admin ----------
 
-@Serializable
-data class CreateNewsRequest(
+/** A news article an administrator is about to create (always saved as a DRAFT first, FR-25). */
+data class NewsDraft(
     val title: String,
     val publisher: String,
     val summary: String? = null,
@@ -458,6 +407,3 @@ data class CreateNewsRequest(
     val sourceUrl: String? = null,
     val isOfficial: Boolean = false,
 )
-
-@Serializable
-data class StatusRequest(val status: String)

@@ -32,15 +32,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import vn.hcmut.culesverse.CulesApp
-import vn.hcmut.culesverse.data.remote.RefreshRequest
-import vn.hcmut.culesverse.data.remote.UpdateProfileRequest
 import vn.hcmut.culesverse.ui.LocalNav
 import vn.hcmut.culesverse.ui.Routes
 import vn.hcmut.culesverse.ui.common.Avatar
 import vn.hcmut.culesverse.ui.common.BorderButton
 import vn.hcmut.culesverse.ui.common.NavRow
 import vn.hcmut.culesverse.ui.common.TopBar
-import vn.hcmut.culesverse.ui.common.call
 import vn.hcmut.culesverse.ui.common.rememberMessage
 import vn.hcmut.culesverse.ui.currentSession
 import vn.hcmut.culesverse.ui.theme.Blue
@@ -80,11 +77,7 @@ fun ProfileScreen() {
             NavRow(Icons.Filled.Dns, "Server settings") { showServer = true }
             Spacer(Modifier.height(16.dp))
             BorderButton("Sign out", color = Garnet, onClick = {
-                scope.launch {
-                    // Revoke the refresh token on the server; sign out locally even if offline.
-                    call { logout(RefreshRequest(session.refreshToken)) }
-                    CulesApp.container.session.clear()
-                }
+                scope.launch { CulesApp.container.auth.signOut() }
             })
         }
     }
@@ -104,7 +97,7 @@ private fun roleLabel(role: String) = when (role) {
 private fun EditProfileDialog(onDismiss: () -> Unit, onSaved: () -> Unit) {
     val scope = rememberCoroutineScope()
     val message = rememberMessage()
-    var name by remember { mutableStateOf(CulesApp.container.session.current?.displayName.orEmpty()) }
+    var name by remember { mutableStateOf(CulesApp.container.auth.session.value?.displayName.orEmpty()) }
     var city by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -118,7 +111,7 @@ private fun EditProfileDialog(onDismiss: () -> Unit, onSaved: () -> Unit) {
         confirmButton = {
             Button(onClick = {
                 scope.launch {
-                    call { updateMe(UpdateProfileRequest(name.trim().ifEmpty { null }, city.trim().ifEmpty { null })) }
+                    CulesApp.container.auth.updateProfile(name.trim().ifEmpty { null }, city.trim().ifEmpty { null })
                         .onSuccess { onSaved() }
                         .onFailure { message(it.message ?: "Could not save") }
                 }
@@ -134,13 +127,13 @@ private fun EditProfileDialog(onDismiss: () -> Unit, onSaved: () -> Unit) {
  */
 @Composable
 fun ServerDialog(onDismiss: () -> Unit) {
-    val store = CulesApp.container.session
-    var url by remember { mutableStateOf(store.baseUrl.value) }
+    val settings = CulesApp.container.settings
+    var url by remember { mutableStateOf(settings.serverUrl.value) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Server address") },
         text = { OutlinedTextField(url, { url = it }, label = { Text("Base URL") }, singleLine = true) },
-        confirmButton = { Button(onClick = { store.setBaseUrl(url); onDismiss() }) { Text("Save") } },
+        confirmButton = { Button(onClick = { settings.setServerUrl(url); onDismiss() }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

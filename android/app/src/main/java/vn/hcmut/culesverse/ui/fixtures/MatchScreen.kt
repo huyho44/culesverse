@@ -37,14 +37,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import vn.hcmut.culesverse.data.remote.Highlight
-import vn.hcmut.culesverse.data.remote.Lineup
-import vn.hcmut.culesverse.data.remote.MatchEvents
-import vn.hcmut.culesverse.data.remote.MatchLineups
-import vn.hcmut.culesverse.data.remote.MatchStatistics
-import vn.hcmut.culesverse.data.remote.MatchSummary
-import vn.hcmut.culesverse.data.remote.StatLine
+import vn.hcmut.culesverse.CulesApp
+import vn.hcmut.culesverse.domain.model.Highlight
+import vn.hcmut.culesverse.domain.model.Lineup
+import vn.hcmut.culesverse.domain.model.MatchEvents
+import vn.hcmut.culesverse.domain.model.MatchLineups
+import vn.hcmut.culesverse.domain.model.MatchStatistics
+import vn.hcmut.culesverse.domain.model.MatchSummary
+import vn.hcmut.culesverse.domain.model.StatLine
+import vn.hcmut.culesverse.domain.repository.MatchRepository
+import vn.hcmut.culesverse.ui.common.combineResults
 import vn.hcmut.culesverse.ui.LocalNav
 import vn.hcmut.culesverse.ui.Routes
 import vn.hcmut.culesverse.ui.common.Crest
@@ -73,20 +75,26 @@ data class MatchData(
     val highlights: List<Highlight>,
 )
 
-class MatchViewModel(id: String) : LoadViewModel<MatchData>({
-    coroutineScope {
-        val stats = async { statistics(id) }
-        val events = async { events(id) }
-        val lineups = async { lineups(id) }
-        val highlights = async { highlights(id) }
-        MatchData(match(id), stats.await(), events.await(), lineups.await(), highlights.await().items)
+class MatchViewModel(id: String, repo: MatchRepository) : LoadViewModel<MatchData>({
+    combineResults {
+        val stats = async { repo.statistics(id) }
+        val events = async { repo.events(id) }
+        val lineups = async { repo.lineups(id) }
+        val highlights = async { repo.highlights(id) }
+        MatchData(
+            repo.match(id).getOrThrow(),
+            stats.await().getOrThrow(),
+            events.await().getOrThrow(),
+            lineups.await().getOrThrow(),
+            highlights.await().getOrThrow(),
+        )
     }
 })
 
 /** Figma 04: match hub (FR-05..09). */
 @Composable
 fun MatchScreen(id: String) {
-    val vm: MatchViewModel = viewModel(key = "match-$id") { MatchViewModel(id) }
+    val vm: MatchViewModel = viewModel(key = "match-$id") { MatchViewModel(id, CulesApp.container.matches) }
     val nav = LocalNav.current
     val uri = LocalUriHandler.current
     val state by vm.state.collectAsState()

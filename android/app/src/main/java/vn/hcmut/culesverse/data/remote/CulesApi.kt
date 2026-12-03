@@ -9,6 +9,7 @@ import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
+import vn.hcmut.culesverse.domain.model.*
 
 /** Endpoints of the backend controllers (backend/src, *.controller.ts), relative to the base URL ".../api/v1/". */
 interface CulesApi {

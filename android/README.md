@@ -27,11 +27,19 @@ Debug builds allow plain HTTP for this; release builds do not.
 ## Code structure
 
 ```
-data/
-  remote/Models.kt     JSON models, same field names as the backend
+domain/                pure Kotlin: no Android, Retrofit or OkHttp types
+  model/Models.kt      what the app shows (same field names as the backend JSON)
+  model/ApiError.kt    the only failure type the UI sees (backend error code, NETWORK...)
+  model/Session.kt     the signed-in user
+  repository/          one interface per backend module (Auth, Content, Match, Venue,
+                       Community, Moderation, Admin) + Settings; every call returns Result<T>
+data/                  how the repositories are implemented
   remote/CulesApi.kt   all endpoints (Retrofit)
-  ApiClient.kt         Retrofit setup, token refresh, error parsing (ApiError)
-  SessionStore.kt      signed-in user + server address (DataStore)
+  remote/Dtos.kt       request bodies and error envelope (never leave the data layer)
+  repository/          *RepositoryImpl: build requests, call CulesApi, map errors (ApiCall.kt)
+  ApiClient.kt         Retrofit setup, token refresh, error parsing
+  SessionStore.kt      tokens + server address (DataStore)
+CulesApp.kt            AppContainer: creates the data objects (private) and exposes the repositories
 ui/
   Navigation.kt        routes, bottom bar, "sign in to continue" helper
   theme/Theme.kt       colour tokens from Figma
@@ -46,3 +54,9 @@ ui/
 
 Every screen follows the same pattern: a small ViewModel (`LoadViewModel` / `PagedViewModel`)
 exposes a `UiState` (Loading / Success / Error), and the composable renders it with `StateContent`.
+ViewModels receive the repository interfaces they need through their constructor
+(`viewModel { MatchViewModel(id, CulesApp.container.matches) }`), so a test can pass a fake repository.
+
+Dependency rule: `ui` → `domain` ← `data`. The UI never imports `data`; only `AppContainer` knows the
+implementations. The domain models keep `@Serializable` (a pure-Kotlin annotation) so Retrofit can decode
+into them directly instead of duplicating every class as a DTO plus a mapper.

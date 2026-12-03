@@ -41,7 +41,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.launch
 import vn.hcmut.culesverse.CulesApp
-import vn.hcmut.culesverse.data.Session
+import vn.hcmut.culesverse.domain.model.Session
 import vn.hcmut.culesverse.ui.admin.AdminNewsScreen
 import vn.hcmut.culesverse.ui.common.LocalSnackbar
 import vn.hcmut.culesverse.ui.community.CommunityScreen
@@ -107,7 +107,7 @@ fun NavHostController.openTab(route: String) = navigate(route) {
 /** The signed-in user, or null for a guest. Recomposes on sign in / sign out. */
 @Composable
 fun currentSession(): Session? {
-    val session by CulesApp.container.session.session.collectAsState()
+    val session by CulesApp.container.auth.session.collectAsState()
     return session
 }
 

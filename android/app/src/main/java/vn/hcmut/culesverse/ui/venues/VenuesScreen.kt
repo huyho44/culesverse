@@ -49,9 +49,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import vn.hcmut.culesverse.data.ApiError
-import vn.hcmut.culesverse.data.remote.MatchSummary
-import vn.hcmut.culesverse.data.remote.VenueSummary
+import vn.hcmut.culesverse.CulesApp
+import vn.hcmut.culesverse.domain.model.MatchSummary
+import vn.hcmut.culesverse.domain.model.VenueSummary
+import vn.hcmut.culesverse.domain.repository.MatchRepository
+import vn.hcmut.culesverse.domain.repository.VenueRepository
 import vn.hcmut.culesverse.ui.LocalNav
 import vn.hcmut.culesverse.ui.Routes
 import vn.hcmut.culesverse.ui.common.CardBox
@@ -61,7 +63,7 @@ import vn.hcmut.culesverse.ui.common.Rating
 import vn.hcmut.culesverse.ui.common.Screen
 import vn.hcmut.culesverse.ui.common.StateContent
 import vn.hcmut.culesverse.ui.common.UiState
-import vn.hcmut.culesverse.ui.common.call
+import vn.hcmut.culesverse.ui.common.asApiError
 import vn.hcmut.culesverse.ui.common.formatDay
 import vn.hcmut.culesverse.ui.common.rememberMessage
 import vn.hcmut.culesverse.ui.theme.Blue
@@ -77,7 +79,11 @@ private val CITIES = listOf("Ho Chi Minh City", "Hanoi")
  * FR-10: venues of a city. Optional match filter ("This match"): venues screening it come first.
  * Only the city goes to the server; the device location is used locally for distances (NFR-07).
  */
-class VenuesViewModel(matchId: String?) : ViewModel() {
+class VenuesViewModel(
+    matchId: String?,
+    private val venueRepo: VenueRepository,
+    private val matchRepo: MatchRepository,
+) : ViewModel() {
     private val _state = MutableStateFlow<UiState<List<VenueSummary>>>(UiState.Loading)
     val state = _state.asStateFlow()
 
@@ -93,10 +99,10 @@ class VenuesViewModel(matchId: String?) : ViewModel() {
         _state.value = UiState.Loading
         viewModelScope.launch {
             val id = matchId
-            if (id != null && match?.id != id) match = call { match(id) }.getOrNull()
-            call { venues(city, id) }
-                .onSuccess { _state.value = UiState.Success(it.items) }
-                .onFailure { _state.value = UiState.Error(it as ApiError) }
+            if (id != null && match?.id != id) match = matchRepo.match(id).getOrNull()
+            venueRepo.venues(city, id)
+                .onSuccess { _state.value = UiState.Success(it) }
+                .onFailure { _state.value = UiState.Error(it.asApiError()) }
         }
     }
 
@@ -114,7 +120,7 @@ class VenuesViewModel(matchId: String?) : ViewModel() {
             return
         }
         viewModelScope.launch {
-            val next = call { matches("upcoming", limit = 1) }.getOrNull()?.items?.firstOrNull()
+            val next = matchRepo.matches("upcoming", limit = 1).getOrNull()?.items?.firstOrNull()
             matchId = next?.id
             match = next
             load()
@@ -125,7 +131,7 @@ class VenuesViewModel(matchId: String?) : ViewModel() {
 /** Figma 05: Venues. */
 @Composable
 fun VenuesScreen(matchId: String?) {
-    val vm: VenuesViewModel = viewModel(key = "venues-$matchId") { VenuesViewModel(matchId) }
+    val vm: VenuesViewModel = viewModel(key = "venues-$matchId") { VenuesViewModel(matchId, CulesApp.container.venues, CulesApp.container.matches) }
     val nav = LocalNav.current
     val context = LocalContext.current
     val message = rememberMessage()

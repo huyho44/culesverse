@@ -44,11 +44,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import vn.hcmut.culesverse.data.ApiError
-import vn.hcmut.culesverse.data.remote.Comment
-import vn.hcmut.culesverse.data.remote.CommentPage
-import vn.hcmut.culesverse.data.remote.CreateCommentRequest
-import vn.hcmut.culesverse.data.remote.CreateReportRequest
+import vn.hcmut.culesverse.CulesApp
+import vn.hcmut.culesverse.domain.model.Comment
+import vn.hcmut.culesverse.domain.model.CommentPage
+import vn.hcmut.culesverse.domain.repository.CommunityRepository
+import vn.hcmut.culesverse.domain.repository.ModerationRepository
 import vn.hcmut.culesverse.ui.LocalNav
 import vn.hcmut.culesverse.ui.common.Avatar
 import vn.hcmut.culesverse.ui.common.EmptyState
@@ -56,7 +56,7 @@ import vn.hcmut.culesverse.ui.common.ReportDialog
 import vn.hcmut.culesverse.ui.common.Screen
 import vn.hcmut.culesverse.ui.common.StateContent
 import vn.hcmut.culesverse.ui.common.UiState
-import vn.hcmut.culesverse.ui.common.call
+import vn.hcmut.culesverse.ui.common.asApiError
 import vn.hcmut.culesverse.ui.common.formatRelative
 import vn.hcmut.culesverse.ui.common.rememberMessage
 import vn.hcmut.culesverse.ui.currentSession
@@ -69,7 +69,11 @@ import vn.hcmut.culesverse.ui.theme.Muted
 import java.util.UUID
 
 /** FR-17..19: comments with one level of replies, post / reply / delete / report. */
-class DiscussionViewModel(private val id: String) : ViewModel() {
+class DiscussionViewModel(
+    private val id: String,
+    private val communityRepo: CommunityRepository,
+    private val moderationRepo: ModerationRepository,
+) : ViewModel() {
     private val _state = MutableStateFlow<UiState<CommentPage>>(UiState.Loading)
     val state = _state.asStateFlow()
 
@@ -77,9 +81,9 @@ class DiscussionViewModel(private val id: String) : ViewModel() {
 
     fun load() {
         viewModelScope.launch {
-            call { comments(id) }
+            communityRepo.comments(id)
                 .onSuccess { _state.value = UiState.Success(it) }
-                .onFailure { _state.value = UiState.Error(it as ApiError) }
+                .onFailure { _state.value = UiState.Error(it.asApiError()) }
         }
     }
 
@@ -87,7 +91,7 @@ class DiscussionViewModel(private val id: String) : ViewModel() {
         val page = (_state.value as? UiState.Success)?.data ?: return
         val cursor = page.nextCursor ?: return
         viewModelScope.launch {
-            call { comments(id, cursor) }.onSuccess { next ->
+            communityRepo.comments(id, cursor).onSuccess { next ->
                 _state.value = UiState.Success(next.copy(items = page.items + next.items))
             }
         }
@@ -98,9 +102,9 @@ class DiscussionViewModel(private val id: String) : ViewModel() {
      * returns the same comment instead of posting it twice (FR-18).
      */
     fun post(text: String, parentId: String?, onResult: (ok: Boolean, error: String?) -> Unit) {
-        val request = CreateCommentRequest(UUID.randomUUID().toString(), text, parentId)
+        val requestId = UUID.randomUUID().toString()
         viewModelScope.launch {
-            call { postComment(id, request) }
+            communityRepo.postComment(id, requestId, text, parentId)
                 .onSuccess { onResult(true, null); load() }
                 .onFailure { onResult(false, it.message) }
         }
@@ -108,7 +112,7 @@ class DiscussionViewModel(private val id: String) : ViewModel() {
 
     fun delete(commentId: String, onError: (String) -> Unit) {
         viewModelScope.launch {
-            call { deleteComment(commentId) }
+            communityRepo.deleteComment(commentId)
                 .onSuccess { load() }
                 .onFailure { onError(it.message ?: "Could not delete") }
         }
@@ -116,7 +120,7 @@ class DiscussionViewModel(private val id: String) : ViewModel() {
 
     fun report(commentId: String, reason: String, note: String?, onResult: (String) -> Unit) {
         viewModelScope.launch {
-            call { report(CreateReportRequest("COMMENT", commentId, reason, note)) }
+            moderationRepo.report("COMMENT", commentId, reason, note)
                 .onSuccess { onResult("Reported. A moderator will check it.") }
                 .onFailure { onResult(it.message ?: "Could not report") }
         }
@@ -126,7 +130,7 @@ class DiscussionViewModel(private val id: String) : ViewModel() {
 /** Figma 09: Match discussion. */
 @Composable
 fun DiscussionScreen(id: String) {
-    val vm: DiscussionViewModel = viewModel(key = "discussion-$id") { DiscussionViewModel(id) }
+    val vm: DiscussionViewModel = viewModel(key = "discussion-$id") { DiscussionViewModel(id, CulesApp.container.community, CulesApp.container.moderation) }
     val nav = LocalNav.current
     val message = rememberMessage()
     val requireLogin = rememberRequireLogin()

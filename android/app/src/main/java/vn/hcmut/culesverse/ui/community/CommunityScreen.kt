@@ -31,12 +31,14 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import vn.hcmut.culesverse.data.remote.Discussion
-import vn.hcmut.culesverse.data.remote.Poll
-import vn.hcmut.culesverse.data.remote.Story
-import vn.hcmut.culesverse.data.remote.VoteRequest
+import vn.hcmut.culesverse.CulesApp
+import vn.hcmut.culesverse.domain.model.Discussion
+import vn.hcmut.culesverse.domain.model.Poll
+import vn.hcmut.culesverse.domain.model.Story
+import vn.hcmut.culesverse.domain.repository.CommunityRepository
+import vn.hcmut.culesverse.domain.repository.ContentRepository
+import vn.hcmut.culesverse.ui.common.combineResults
 import vn.hcmut.culesverse.ui.LocalNav
 import vn.hcmut.culesverse.ui.Routes
 import vn.hcmut.culesverse.ui.common.CardBox
@@ -46,7 +48,6 @@ import vn.hcmut.culesverse.ui.common.ProgressBar
 import vn.hcmut.culesverse.ui.common.Screen
 import vn.hcmut.culesverse.ui.common.SectionTitle
 import vn.hcmut.culesverse.ui.common.StateContent
-import vn.hcmut.culesverse.ui.common.call
 import vn.hcmut.culesverse.ui.common.formatDay
 import vn.hcmut.culesverse.ui.common.rememberMessage
 import vn.hcmut.culesverse.ui.rememberRequireLogin
@@ -64,19 +65,26 @@ data class CommunityData(
 )
 
 /** FR-20..22: polls, the daily story and discussions on one page. */
-class CommunityViewModel : LoadViewModel<CommunityData>({
-    coroutineScope {
-        val polls = async { polls(status = "OPEN").items }
-        val story = async { runCatching { todayStory() }.getOrNull() }
-        val matchTalks = async { discussions(type = "MATCH").items }
-        val topics = async { discussions(type = "TOPIC").items }
-        CommunityData(polls.await(), story.await(), matchTalks.await() + topics.await())
+class CommunityViewModel(
+    private val communityRepo: CommunityRepository,
+    contentRepo: ContentRepository,
+) : LoadViewModel<CommunityData>({
+    combineResults {
+        val polls = async { communityRepo.polls(status = "OPEN") }
+        val story = async { contentRepo.todayStory().getOrNull() } // no story today is not an error
+        val matchTalks = async { communityRepo.discussions(type = "MATCH") }
+        val topics = async { communityRepo.discussions(type = "TOPIC") }
+        CommunityData(
+            polls.await().getOrThrow(),
+            story.await(),
+            matchTalks.await().getOrThrow() + topics.await().getOrThrow(),
+        )
     }
 }) {
     /** FR-21: one vote per poll; the response already contains the results. */
     fun vote(pollId: String, optionId: String, onError: (String) -> Unit) {
         viewModelScope.launch {
-            call { vote(pollId, VoteRequest(optionId)) }
+            communityRepo.vote(pollId, optionId)
                 .onSuccess { updated -> update { d -> d.copy(polls = d.polls.map { if (it.id == pollId) updated else it }) } }
                 .onFailure { onError(it.message ?: "Could not vote") }
         }
@@ -85,7 +93,9 @@ class CommunityViewModel : LoadViewModel<CommunityData>({
 
 /** Figma 08: Community. */
 @Composable
-fun CommunityScreen(vm: CommunityViewModel = viewModel()) {
+fun CommunityScreen(
+    vm: CommunityViewModel = viewModel { CommunityViewModel(CulesApp.container.community, CulesApp.container.content) },
+) {
     val nav = LocalNav.current
     val message = rememberMessage()
     val requireLogin = rememberRequireLogin()

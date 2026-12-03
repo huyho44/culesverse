@@ -23,7 +23,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import vn.hcmut.culesverse.data.remote.Standings
+import vn.hcmut.culesverse.CulesApp
+import vn.hcmut.culesverse.domain.model.Standings
+import vn.hcmut.culesverse.domain.repository.MatchRepository
 import vn.hcmut.culesverse.ui.LocalNav
 import vn.hcmut.culesverse.ui.common.Crest
 import vn.hcmut.culesverse.ui.common.EmptyState
@@ -36,12 +38,13 @@ import vn.hcmut.culesverse.ui.theme.Card
 import vn.hcmut.culesverse.ui.theme.Line
 import vn.hcmut.culesverse.ui.theme.Muted
 
-class StandingsViewModel(competitionId: String) : LoadViewModel<Standings>({ standings(competitionId) })
+class StandingsViewModel(competitionId: String, repo: MatchRepository) :
+    LoadViewModel<Standings>({ repo.standings(competitionId) })
 
 /** FR-09: league table, Barça's row highlighted. Not in Figma; uses the same building blocks. */
 @Composable
 fun StandingsScreen(competitionId: String) {
-    val vm: StandingsViewModel = viewModel(key = "standings-$competitionId") { StandingsViewModel(competitionId) }
+    val vm: StandingsViewModel = viewModel(key = "standings-$competitionId") { StandingsViewModel(competitionId, CulesApp.container.matches) }
     val nav = LocalNav.current
     val state by vm.state.collectAsState()
     Screen("League table", onBack = nav::popBackStack) {

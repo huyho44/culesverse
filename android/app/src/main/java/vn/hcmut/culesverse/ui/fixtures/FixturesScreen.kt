@@ -26,7 +26,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import vn.hcmut.culesverse.data.remote.MatchSummary
+import vn.hcmut.culesverse.CulesApp
+import vn.hcmut.culesverse.domain.model.MatchSummary
+import vn.hcmut.culesverse.domain.repository.MatchRepository
 import vn.hcmut.culesverse.ui.LocalNav
 import vn.hcmut.culesverse.ui.Routes
 import vn.hcmut.culesverse.ui.common.CardBox
@@ -47,7 +49,8 @@ import vn.hcmut.culesverse.ui.theme.Gold
 import vn.hcmut.culesverse.ui.theme.Muted
 
 /** FR-04: one paginated list per tab; the backend tab names are upcoming | live | completed. */
-class FixtureListViewModel(status: String) : PagedViewModel<MatchSummary>({ cursor -> matches(status, cursor) })
+class FixtureListViewModel(status: String, repo: MatchRepository) :
+    PagedViewModel<MatchSummary>({ cursor -> repo.matches(status, cursor) })
 
 private val TABS = listOf("upcoming" to "Upcoming", "live" to "Live", "completed" to "Completed")
 
@@ -63,7 +66,7 @@ fun FixturesScreen() {
 
 @Composable
 private fun FixtureList(status: String) {
-    val vm: FixtureListViewModel = viewModel(key = "fixtures-$status") { FixtureListViewModel(status) }
+    val vm: FixtureListViewModel = viewModel(key = "fixtures-$status") { FixtureListViewModel(status, CulesApp.container.matches) }
     val nav = LocalNav.current
     val state by vm.state.collectAsState()
     StateContent(state, vm::refresh, errorTitle = "Could not load fixtures") { list ->

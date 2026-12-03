@@ -67,7 +67,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
-import vn.hcmut.culesverse.data.remote.Team
+import vn.hcmut.culesverse.domain.model.Team
 import vn.hcmut.culesverse.ui.theme.Blue
 import vn.hcmut.culesverse.ui.theme.Card
 import vn.hcmut.culesverse.ui.theme.Garnet

@@ -37,9 +37,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
-import vn.hcmut.culesverse.data.remote.CreateNewsRequest
-import vn.hcmut.culesverse.data.remote.NewsItem
-import vn.hcmut.culesverse.data.remote.StatusRequest
+import vn.hcmut.culesverse.CulesApp
+import vn.hcmut.culesverse.domain.model.NewsDraft
+import vn.hcmut.culesverse.domain.repository.AdminRepository
+import vn.hcmut.culesverse.domain.model.NewsItem
 import vn.hcmut.culesverse.ui.LocalNav
 import vn.hcmut.culesverse.ui.common.BlueButton
 import vn.hcmut.culesverse.ui.common.CardBox
@@ -50,16 +51,18 @@ import vn.hcmut.culesverse.ui.common.ListPadding
 import vn.hcmut.culesverse.ui.common.LoadViewModel
 import vn.hcmut.culesverse.ui.common.Screen
 import vn.hcmut.culesverse.ui.common.StateContent
-import vn.hcmut.culesverse.ui.common.call
 import vn.hcmut.culesverse.ui.common.formatRelative
 import vn.hcmut.culesverse.ui.common.rememberMessage
 import vn.hcmut.culesverse.ui.theme.Muted
 
 /** FR-25: create news (always a DRAFT first), then publish or withdraw it. */
-class AdminNewsViewModel(status: String) : LoadViewModel<List<NewsItem>>({ adminNews(status).items }) {
-    fun create(request: CreateNewsRequest, onResult: (String) -> Unit) {
+class AdminNewsViewModel(
+    status: String,
+    private val repo: AdminRepository,
+) : LoadViewModel<List<NewsItem>>({ repo.news(status) }) {
+    fun create(draft: NewsDraft, onResult: (String) -> Unit) {
         viewModelScope.launch {
-            call { createNews(request) }
+            repo.createNews(draft)
                 .onSuccess { onResult("Draft created"); load(showSpinner = false) }
                 .onFailure { onResult(it.message ?: "Could not create") }
         }
@@ -67,7 +70,7 @@ class AdminNewsViewModel(status: String) : LoadViewModel<List<NewsItem>>({ admin
 
     fun setStatus(id: String, status: String, onResult: (String) -> Unit) {
         viewModelScope.launch {
-            call { setNewsStatus(id, StatusRequest(status)) }
+            repo.setNewsStatus(id, status)
                 .onSuccess { onResult("Status: ${status.lowercase()}"); load(showSpinner = false) }
                 .onFailure { onResult(it.message ?: "Could not update") }
         }
@@ -82,7 +85,7 @@ fun AdminNewsScreen() {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var creating by remember { mutableStateOf(false) }
     val status = STATUSES[tab].first
-    val vm: AdminNewsViewModel = viewModel(key = "admin-news-$status") { AdminNewsViewModel(status) }
+    val vm: AdminNewsViewModel = viewModel(key = "admin-news-$status") { AdminNewsViewModel(status, CulesApp.container.admin) }
     val message = rememberMessage()
     val state by vm.state.collectAsState()
 
@@ -116,7 +119,7 @@ fun AdminNewsScreen() {
 }
 
 @Composable
-private fun CreateNewsDialog(onDismiss: () -> Unit, onCreate: (CreateNewsRequest) -> Unit) {
+private fun CreateNewsDialog(onDismiss: () -> Unit, onCreate: (NewsDraft) -> Unit) {
     var title by remember { mutableStateOf("") }
     var publisher by remember { mutableStateOf("FC Barcelona") }
     var summary by remember { mutableStateOf("") }
@@ -137,7 +140,7 @@ private fun CreateNewsDialog(onDismiss: () -> Unit, onCreate: (CreateNewsRequest
         },
         confirmButton = {
             Button(
-                onClick = { onCreate(CreateNewsRequest(title.trim(), publisher.trim(), summary.trim().ifEmpty { null }, isOfficial = official)) },
+                onClick = { onCreate(NewsDraft(title.trim(), publisher.trim(), summary.trim().ifEmpty { null }, isOfficial = official)) },
                 enabled = title.isNotBlank() && publisher.isNotBlank(),
             ) { Text("Create draft") }
         },

@@ -31,7 +31,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
-import vn.hcmut.culesverse.data.remote.WatchParty
+import vn.hcmut.culesverse.CulesApp
+import vn.hcmut.culesverse.domain.model.WatchParty
+import vn.hcmut.culesverse.domain.repository.VenueRepository
 import vn.hcmut.culesverse.ui.LocalNav
 import vn.hcmut.culesverse.ui.Routes
 import vn.hcmut.culesverse.ui.common.BorderButton
@@ -43,7 +45,6 @@ import vn.hcmut.culesverse.ui.common.Pill
 import vn.hcmut.culesverse.ui.common.Screen
 import vn.hcmut.culesverse.ui.common.StateContent
 import vn.hcmut.culesverse.ui.common.UiState
-import vn.hcmut.culesverse.ui.common.call
 import vn.hcmut.culesverse.ui.common.formatDateTime
 import vn.hcmut.culesverse.ui.common.formatTime
 import vn.hcmut.culesverse.ui.common.rememberMessage
@@ -54,7 +55,8 @@ import vn.hcmut.culesverse.ui.theme.Green
 import vn.hcmut.culesverse.ui.theme.Muted
 
 /** FR-12/13: watch party details and attendance (PUT/DELETE /attendance, both idempotent). */
-class WatchPartyViewModel(private val id: String) : LoadViewModel<WatchParty>({ watchParty(id) }) {
+class WatchPartyViewModel(private val id: String, private val repo: VenueRepository) :
+    LoadViewModel<WatchParty>({ repo.watchParty(id) }) {
     var busy by mutableStateOf(false)
         private set
 
@@ -62,7 +64,7 @@ class WatchPartyViewModel(private val id: String) : LoadViewModel<WatchParty>({ 
         val party = (state.value as? UiState.Success)?.data ?: return
         busy = true
         viewModelScope.launch {
-            call { if (party.attending == true) cancelAttendance(id) else attend(id) }
+            repo.setAttendance(id, attending = party.attending != true)
                 .onSuccess { r -> update { it.copy(attending = r.attending, attendeeCount = r.attendeeCount) } }
                 .onFailure { onError(it.message ?: "Could not update attendance") }
             busy = false
@@ -73,7 +75,7 @@ class WatchPartyViewModel(private val id: String) : LoadViewModel<WatchParty>({ 
 /** Figma 07: Watch party. */
 @Composable
 fun WatchPartyScreen(id: String) {
-    val vm: WatchPartyViewModel = viewModel(key = "party-$id") { WatchPartyViewModel(id) }
+    val vm: WatchPartyViewModel = viewModel(key = "party-$id") { WatchPartyViewModel(id, CulesApp.container.venues) }
     val nav = LocalNav.current
     val message = rememberMessage()
     val requireLogin = rememberRequireLogin()

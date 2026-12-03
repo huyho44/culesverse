@@ -37,9 +37,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import vn.hcmut.culesverse.BuildConfig
 import vn.hcmut.culesverse.CulesApp
-import vn.hcmut.culesverse.data.remote.LoginRequest
-import vn.hcmut.culesverse.data.remote.RegisterRequest
-import vn.hcmut.culesverse.data.remote.SessionResponse
+import vn.hcmut.culesverse.domain.repository.AuthRepository
 import vn.hcmut.culesverse.ui.LocalNav
 import vn.hcmut.culesverse.ui.Routes
 import vn.hcmut.culesverse.ui.common.BlueButton
@@ -47,7 +45,6 @@ import vn.hcmut.culesverse.ui.common.BorderButton
 import vn.hcmut.culesverse.ui.common.FilterPill
 import vn.hcmut.culesverse.ui.common.Logo
 import vn.hcmut.culesverse.ui.common.Screen
-import vn.hcmut.culesverse.ui.common.call
 import vn.hcmut.culesverse.ui.common.rememberMessage
 import vn.hcmut.culesverse.ui.openTab
 import vn.hcmut.culesverse.ui.theme.Blue
@@ -55,24 +52,23 @@ import vn.hcmut.culesverse.ui.theme.Line
 import vn.hcmut.culesverse.ui.theme.Muted
 
 /** FR-15: sign in, or create an account and sign in right after. */
-class SignInViewModel : ViewModel() {
+class SignInViewModel(private val auth: AuthRepository) : ViewModel() {
     var busy by mutableStateOf(false)
         private set
 
     fun signIn(email: String, password: String, onResult: (error: String?) -> Unit) = authenticate(onResult) {
-        call { login(LoginRequest(email.trim(), password)) }
+        auth.signIn(email, password)
     }
 
     fun register(name: String, email: String, password: String, onResult: (error: String?) -> Unit) = authenticate(onResult) {
-        call { register(RegisterRequest(email.trim(), password, name.trim())) }
-            .mapCatching { call { login(LoginRequest(email.trim(), password)) }.getOrThrow() }
+        auth.register(name, email, password)
     }
 
-    private fun authenticate(onResult: (String?) -> Unit, block: suspend () -> Result<SessionResponse>) {
+    private fun authenticate(onResult: (String?) -> Unit, block: suspend () -> Result<Unit>) {
         busy = true
         viewModelScope.launch {
             block()
-                .onSuccess { CulesApp.container.session.save(it); onResult(null) }
+                .onSuccess { onResult(null) } // the repository has already saved the session
                 .onFailure { onResult(it.message ?: "Could not sign in") }
             busy = false
         }
@@ -89,7 +85,7 @@ fun SignInScreen(showBack: Boolean = true) {
 }
 
 @Composable
-private fun SignInForm(onDone: () -> Unit, vm: SignInViewModel = viewModel()) {
+private fun SignInForm(onDone: () -> Unit, vm: SignInViewModel = viewModel { SignInViewModel(CulesApp.container.auth) }) {
     val nav = LocalNav.current
     val message = rememberMessage()
     var creating by remember { mutableStateOf(false) }

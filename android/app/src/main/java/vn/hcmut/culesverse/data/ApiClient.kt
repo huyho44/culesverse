@@ -15,6 +15,7 @@ import vn.hcmut.culesverse.data.remote.CulesApi
 import vn.hcmut.culesverse.data.remote.ErrorBody
 import vn.hcmut.culesverse.data.remote.RefreshRequest
 import vn.hcmut.culesverse.data.remote.SessionResponse
+import vn.hcmut.culesverse.domain.model.ApiError
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -23,12 +24,6 @@ val AppJson = Json {
     coerceInputValues = true
     explicitNulls = true
 }
-
-/**
- * An API failure the UI can show. [code] is the backend error code (VALIDATION_FAILED, ALREADY_VOTED...),
- * or NETWORK when the server could not be reached. Screens switch on the code, never on the message.
- */
-class ApiError(val code: String, override val message: String, val httpStatus: Int? = null) : Exception(message)
 
 /** Turns any exception from a Retrofit call into an [ApiError] with a readable message. */
 fun Throwable.toApiError(): ApiError = when (this) {

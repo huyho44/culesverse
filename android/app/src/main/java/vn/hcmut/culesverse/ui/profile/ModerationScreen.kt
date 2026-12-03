@@ -24,8 +24,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
-import vn.hcmut.culesverse.data.remote.DecisionRequest
-import vn.hcmut.culesverse.data.remote.QueuedReport
+import vn.hcmut.culesverse.CulesApp
+import vn.hcmut.culesverse.domain.model.QueuedReport
+import vn.hcmut.culesverse.domain.repository.ModerationRepository
 import vn.hcmut.culesverse.ui.LocalNav
 import vn.hcmut.culesverse.ui.common.BlueButton
 import vn.hcmut.culesverse.ui.common.CardBox
@@ -37,7 +38,6 @@ import vn.hcmut.culesverse.ui.common.PagedViewModel
 import vn.hcmut.culesverse.ui.common.Pill
 import vn.hcmut.culesverse.ui.common.Screen
 import vn.hcmut.culesverse.ui.common.StateContent
-import vn.hcmut.culesverse.ui.common.call
 import vn.hcmut.culesverse.ui.common.formatRelative
 import vn.hcmut.culesverse.ui.common.humanize
 import vn.hcmut.culesverse.ui.common.loadMoreItem
@@ -46,10 +46,11 @@ import vn.hcmut.culesverse.ui.theme.Garnet
 import vn.hcmut.culesverse.ui.theme.Muted
 
 /** FR-24: moderator report queue. HIDE hides the comment/review; DISMISS keeps it. */
-class ModerationViewModel(status: String) : PagedViewModel<QueuedReport>({ cursor -> reportQueue(status, cursor) }) {
+class ModerationViewModel(status: String, private val repo: ModerationRepository) :
+    PagedViewModel<QueuedReport>({ cursor -> repo.reportQueue(status, cursor) }) {
     fun decide(reportId: String, action: String, onResult: (String) -> Unit) {
         viewModelScope.launch {
-            call { decide(reportId, DecisionRequest(action)) }
+            repo.decide(reportId, action)
                 .onSuccess { onResult(if (action == "HIDE") "Content hidden" else "Report dismissed"); refresh() }
                 .onFailure { onResult(it.message ?: "Could not save the decision") }
         }
@@ -70,7 +71,7 @@ fun ModerationScreen() {
 
 @Composable
 private fun ReportList(status: String) {
-    val vm: ModerationViewModel = viewModel(key = "reports-$status") { ModerationViewModel(status) }
+    val vm: ModerationViewModel = viewModel(key = "reports-$status") { ModerationViewModel(status, CulesApp.container.moderation) }
     val message = rememberMessage()
     val state by vm.state.collectAsState()
     StateContent(state, vm::refresh, errorTitle = "Could not load reports") { list ->

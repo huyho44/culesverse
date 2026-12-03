@@ -14,18 +14,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import vn.hcmut.culesverse.BuildConfig
 import vn.hcmut.culesverse.data.remote.SessionResponse
+import vn.hcmut.culesverse.domain.model.Session
 
 private val Context.dataStore by preferencesDataStore(name = "session")
-
-/** The signed-in user as the app needs it. role: USER | MODERATOR | ADMIN. */
-data class Session(
-    val userId: String,
-    val displayName: String,
-    val role: String,
-    val accessToken: String,
-    val refreshToken: String,
-    val accessExpiresAtMs: Long,
-)
 
 /**
  * Keeps the session and the server address on disk (DataStore) and in memory (StateFlow).

@@ -43,14 +43,15 @@ import androidx.core.net.toUri
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import vn.hcmut.culesverse.data.remote.CreateReportRequest
-import vn.hcmut.culesverse.data.remote.MyReview
-import vn.hcmut.culesverse.data.remote.Review
-import vn.hcmut.culesverse.data.remote.ReviewRequest
-import vn.hcmut.culesverse.data.remote.Screening
-import vn.hcmut.culesverse.data.remote.VenueDetail
+import vn.hcmut.culesverse.CulesApp
+import vn.hcmut.culesverse.domain.model.MyReview
+import vn.hcmut.culesverse.domain.model.Review
+import vn.hcmut.culesverse.domain.model.Screening
+import vn.hcmut.culesverse.domain.model.VenueDetail
+import vn.hcmut.culesverse.domain.repository.ModerationRepository
+import vn.hcmut.culesverse.domain.repository.VenueRepository
+import vn.hcmut.culesverse.ui.common.combineResults
 import vn.hcmut.culesverse.ui.LocalNav
 import vn.hcmut.culesverse.ui.Routes
 import vn.hcmut.culesverse.ui.common.BlueButton
@@ -65,7 +66,6 @@ import vn.hcmut.culesverse.ui.common.SectionTitle
 import vn.hcmut.culesverse.ui.common.StarPicker
 import vn.hcmut.culesverse.ui.common.StateContent
 import vn.hcmut.culesverse.ui.common.UiState
-import vn.hcmut.culesverse.ui.common.call
 import vn.hcmut.culesverse.ui.common.formatDateTime
 import vn.hcmut.culesverse.ui.common.rememberMessage
 import vn.hcmut.culesverse.ui.rememberRequireLogin
@@ -79,17 +79,20 @@ import vn.hcmut.culesverse.ui.theme.Muted
 data class VenueData(val venue: VenueDetail, val reviews: List<Review>)
 
 /** FR-11 details + FR-14 reviews. */
-class VenueDetailViewModel(private val id: String) : LoadViewModel<VenueData>({
-    coroutineScope {
-        val reviews = async { reviews(id).items }
-        VenueData(venue(id), reviews.await())
+class VenueDetailViewModel(
+    private val id: String,
+    private val venueRepo: VenueRepository,
+    private val moderationRepo: ModerationRepository,
+) : LoadViewModel<VenueData>({
+    combineResults {
+        val reviews = async { venueRepo.reviews(id) }
+        VenueData(venueRepo.venue(id).getOrThrow(), reviews.await().getOrThrow())
     }
 }) {
     /** First review: POST. Already reviewed: PATCH (design-changes.md A-03). */
     fun saveReview(mine: MyReview?, rating: Int, text: String?, onResult: (String) -> Unit) {
         viewModelScope.launch {
-            val body = ReviewRequest(rating, text)
-            call { if (mine == null) createReview(id, body) else updateReview(mine.id, body) }
+            venueRepo.saveReview(id, mine?.id, rating, text)
                 .onSuccess { onResult("Review saved"); load(showSpinner = false) }
                 .onFailure { onResult(it.message ?: "Could not save the review") }
         }
@@ -97,7 +100,7 @@ class VenueDetailViewModel(private val id: String) : LoadViewModel<VenueData>({
 
     fun report(reviewId: String, reason: String, note: String?, onResult: (String) -> Unit) {
         viewModelScope.launch {
-            call { report(CreateReportRequest("REVIEW", reviewId, reason, note)) }
+            moderationRepo.report("REVIEW", reviewId, reason, note)
                 .onSuccess { onResult("Reported. A moderator will check it.") }
                 .onFailure { onResult(it.message ?: "Could not report") }
         }
@@ -107,7 +110,7 @@ class VenueDetailViewModel(private val id: String) : LoadViewModel<VenueData>({
 /** Figma 06: Venue details. */
 @Composable
 fun VenueDetailScreen(id: String) {
-    val vm: VenueDetailViewModel = viewModel(key = "venue-$id") { VenueDetailViewModel(id) }
+    val vm: VenueDetailViewModel = viewModel(key = "venue-$id") { VenueDetailViewModel(id, CulesApp.container.venues, CulesApp.container.moderation) }
     val nav = LocalNav.current
     val context = LocalContext.current
     val message = rememberMessage()

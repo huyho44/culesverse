@@ -27,12 +27,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
-import vn.hcmut.culesverse.data.remote.MyAttempt
-import vn.hcmut.culesverse.data.remote.QuizAnswer
-import vn.hcmut.culesverse.data.remote.QuizAttemptRequest
-import vn.hcmut.culesverse.data.remote.QuizQuestion
-import vn.hcmut.culesverse.data.remote.QuizReview
-import vn.hcmut.culesverse.data.remote.Story
+import vn.hcmut.culesverse.domain.model.MyAttempt
+import vn.hcmut.culesverse.domain.model.QuizQuestion
+import vn.hcmut.culesverse.domain.model.QuizReview
+import vn.hcmut.culesverse.CulesApp
+import vn.hcmut.culesverse.domain.model.Story
+import vn.hcmut.culesverse.domain.repository.ContentRepository
 import vn.hcmut.culesverse.ui.LocalNav
 import vn.hcmut.culesverse.ui.common.BlueButton
 import vn.hcmut.culesverse.ui.common.CardBox
@@ -42,7 +42,6 @@ import vn.hcmut.culesverse.ui.common.Screen
 import vn.hcmut.culesverse.ui.common.StateContent
 import vn.hcmut.culesverse.ui.common.Stripes
 import vn.hcmut.culesverse.ui.common.UiState
-import vn.hcmut.culesverse.ui.common.call
 import vn.hcmut.culesverse.ui.common.formatDate
 import vn.hcmut.culesverse.ui.common.rememberMessage
 import vn.hcmut.culesverse.ui.rememberRequireLogin
@@ -57,7 +56,7 @@ import vn.hcmut.culesverse.ui.theme.Muted
  * FR-22: daily story + quiz. The server grades the answers; correct options and explanations
  * arrive only after submitting (or in myAttempt.review when the quiz was taken earlier).
  */
-class StoryViewModel(id: String) : LoadViewModel<Story>({ story(id) }) {
+class StoryViewModel(id: String, private val repo: ContentRepository) : LoadViewModel<Story>({ repo.story(id) }) {
     val answers = mutableStateMapOf<String, String>() // questionId -> optionId
     var submitting by mutableStateOf(false)
         private set
@@ -66,7 +65,7 @@ class StoryViewModel(id: String) : LoadViewModel<Story>({ story(id) }) {
         val quiz = (state.value as? UiState.Success)?.data?.quiz ?: return
         submitting = true
         viewModelScope.launch {
-            call { submitQuiz(quiz.id, QuizAttemptRequest(answers.map { (q, o) -> QuizAnswer(q, o) })) }
+            repo.submitQuiz(quiz.id, answers.toMap())
                 .onSuccess { r ->
                     val review = r.results.map { QuizReview(it.questionId, it.correctOptionId, it.explanation) }
                     update { it.copy(myAttempt = MyAttempt(r.score, r.total, r.submittedAt, review)) }
@@ -79,7 +78,7 @@ class StoryViewModel(id: String) : LoadViewModel<Story>({ story(id) }) {
 
 @Composable
 fun StoryScreen(id: String) {
-    val vm: StoryViewModel = viewModel(key = "story-$id") { StoryViewModel(id) }
+    val vm: StoryViewModel = viewModel(key = "story-$id") { StoryViewModel(id, CulesApp.container.content) }
     val nav = LocalNav.current
     val state by vm.state.collectAsState()
     val message = rememberMessage()

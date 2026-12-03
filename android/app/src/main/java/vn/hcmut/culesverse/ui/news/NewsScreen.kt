@@ -39,8 +39,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import vn.hcmut.culesverse.data.remote.HistoryEntry
-import vn.hcmut.culesverse.data.remote.NewsItem
+import vn.hcmut.culesverse.CulesApp
+import vn.hcmut.culesverse.domain.model.HistoryEntry
+import vn.hcmut.culesverse.domain.model.NewsItem
+import vn.hcmut.culesverse.domain.repository.ContentRepository
 import vn.hcmut.culesverse.ui.LocalNav
 import vn.hcmut.culesverse.ui.Routes
 import vn.hcmut.culesverse.ui.common.CardBox
@@ -65,9 +67,9 @@ import vn.hcmut.culesverse.ui.theme.Card
 import vn.hcmut.culesverse.ui.theme.Garnet
 import vn.hcmut.culesverse.ui.theme.Muted
 
-class NewsViewModel : PagedViewModel<NewsItem>({ cursor -> news(cursor) })
-class HistoryViewModel : LoadViewModel<List<HistoryEntry>>({ history().items })
-class NewsDetailViewModel(id: String) : LoadViewModel<NewsItem>({ newsItem(id) })
+class NewsViewModel(repo: ContentRepository) : PagedViewModel<NewsItem>({ cursor -> repo.news(cursor) })
+class HistoryViewModel(repo: ContentRepository) : LoadViewModel<List<HistoryEntry>>({ repo.history() })
+class NewsDetailViewModel(id: String, repo: ContentRepository) : LoadViewModel<NewsItem>({ repo.newsItem(id) })
 
 /** Figma 01 + 02: News tab with "Updates" and "Club History". */
 @Composable
@@ -83,7 +85,7 @@ fun NewsScreen() {
 // ---------- Updates (FR-01) ----------
 
 @Composable
-private fun UpdatesTab(vm: NewsViewModel = viewModel()) {
+private fun UpdatesTab(vm: NewsViewModel = viewModel { NewsViewModel(CulesApp.container.content) }) {
     val nav = LocalNav.current
     val state by vm.state.collectAsState()
     StateContent(state, vm::refresh, errorTitle = "Could not load news") { list ->
@@ -140,7 +142,7 @@ private fun NewsRow(n: NewsItem, onClick: () -> Unit) {
 private val CATEGORIES = listOf("MILESTONE" to "Milestones", "TROPHY" to "Trophies", "LEGEND" to "Legends")
 
 @Composable
-private fun HistoryTab(vm: HistoryViewModel = viewModel()) {
+private fun HistoryTab(vm: HistoryViewModel = viewModel { HistoryViewModel(CulesApp.container.content) }) {
     var category by rememberSaveable { mutableIntStateOf(0) }
     val state by vm.state.collectAsState()
     Column {
@@ -185,7 +187,7 @@ private fun HistoryRow(e: HistoryEntry, yearColor: Color) {
 
 @Composable
 fun NewsDetailScreen(id: String) {
-    val vm: NewsDetailViewModel = viewModel(key = "news-$id") { NewsDetailViewModel(id) }
+    val vm: NewsDetailViewModel = viewModel(key = "news-$id") { NewsDetailViewModel(id, CulesApp.container.content) }
     val nav = LocalNav.current
     val uri = LocalUriHandler.current
     val state by vm.state.collectAsState()

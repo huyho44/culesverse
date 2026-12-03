@@ -1,0 +1,89 @@
+package vn.hcmut.culesverse.data.remote
+
+import kotlinx.serialization.Serializable
+
+/*
+ * Transport objects: request bodies and envelopes that only the data layer needs.
+ * The repositories build them from plain parameters, so the UI never sees them.
+ * What the API returns lives in domain/model/Models.kt.
+ */
+
+// ---------- Common ----------
+
+@Serializable
+data class ErrorBody(val error: ErrorInfo? = null, val requestId: String? = null)
+
+@Serializable
+data class ErrorInfo(val code: String, val message: String, val details: List<ErrorDetail>? = null)
+
+@Serializable
+data class ErrorDetail(val field: String, val issue: String)
+
+// ---------- Identity ----------
+
+@Serializable
+data class LoginRequest(val email: String, val password: String)
+
+@Serializable
+data class RegisterRequest(val email: String, val password: String, val displayName: String)
+
+@Serializable
+data class RefreshRequest(val refreshToken: String)
+
+@Serializable
+data class SessionUser(val id: String, val displayName: String, val role: String)
+
+@Serializable
+data class SessionResponse(
+    val accessToken: String,
+    val accessTokenExpiresIn: Long,
+    val refreshToken: String,
+    val user: SessionUser,
+)
+
+@Serializable
+data class UpdateProfileRequest(val displayName: String? = null, val city: String? = null)
+
+// ---------- Content ----------
+
+@Serializable
+data class QuizAnswer(val questionId: String, val optionId: String)
+
+@Serializable
+data class QuizAttemptRequest(val answers: List<QuizAnswer>)
+
+// ---------- Venue ----------
+
+@Serializable
+data class ReviewRequest(val rating: Int, val content: String?)
+
+// ---------- Community ----------
+
+@Serializable
+data class CreateCommentRequest(val clientRequestId: String, val content: String, val parentId: String? = null)
+
+@Serializable
+data class VoteRequest(val optionId: String)
+
+// ---------- Moderation ----------
+
+@Serializable
+data class CreateReportRequest(val targetType: String, val targetId: String, val reason: String, val note: String? = null)
+
+@Serializable
+data class DecisionRequest(val action: String, val note: String? = null)
+
+// ---------- Admin ----------
+
+@Serializable
+data class CreateNewsRequest(
+    val title: String,
+    val publisher: String,
+    val summary: String? = null,
+    val body: String? = null,
+    val sourceUrl: String? = null,
+    val isOfficial: Boolean = false,
+)
+
+@Serializable
+data class StatusRequest(val status: String)
