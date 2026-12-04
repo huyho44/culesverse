@@ -406,7 +406,20 @@ data class NewsDraft(
     val body: String? = null,
     val sourceUrl: String? = null,
     val isOfficial: Boolean = false,
+    /** https link to the article's picture, shown on the news card. */
+    val thumbnailUrl: String? = null,
 )
+
+/** Answer of POST /admin/news-import: how many new articles each source gave. */
+@Serializable
+data class NewsImportResult(
+    val created: Int,
+    val status: String, // DRAFT or PUBLISHED
+    val sources: List<NewsImportSource> = emptyList(),
+)
+
+@Serializable
+data class NewsImportSource(val publisher: String, val found: Int, val created: Int, val error: String? = null)
 
 /** A venue as administrators see it: any status, drafts included (FR-26). */
 @Serializable

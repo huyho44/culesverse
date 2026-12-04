@@ -3,6 +3,7 @@ package vn.hcmut.culesverse.domain.repository
 import vn.hcmut.culesverse.domain.model.AdminVenue
 import vn.hcmut.culesverse.domain.model.AdminWatchParty
 import vn.hcmut.culesverse.domain.model.NewsDraft
+import vn.hcmut.culesverse.domain.model.NewsImportResult
 import vn.hcmut.culesverse.domain.model.NewsItem
 import vn.hcmut.culesverse.domain.model.VenueDraft
 import vn.hcmut.culesverse.domain.model.WatchPartyDraft
@@ -18,6 +19,9 @@ interface AdminRepository {
     suspend fun createNews(draft: NewsDraft): Result<NewsItem>
 
     suspend fun setNewsStatus(id: String, status: String): Result<NewsItem>
+
+    /** Reads the news sources now; new articles arrive as drafts (unless the server auto-publishes). */
+    suspend fun importNews(): Result<NewsImportResult>
 
     /** Newest first (first 50). */
     suspend fun venues(status: String): Result<List<AdminVenue>>

@@ -27,6 +27,7 @@ with the reason. Items marked **[spec gap]** fill in behaviour the report left o
 | A-07 | `GET /matches/{id}` → `highlightCount`, `watchPartyCount`, `stadium` | Catalog: "match details with discussionId and counts of highlights and watch parties". Counts equal what the corresponding lists return. |
 | A-08 | C-09 response → `alsoResolvedReportIds` | Shows which other pending reports on the same target the decision resolved (additive field). |
 | A-09 | `GET /polls` items → `resultsVisible` | Makes explicit why `voteCount`/`totalVotes` are null before voting (FR-21). |
+| A-10 | `POST /admin/news-import` and a 30-minute news import job | FR-01 asks for *sourced* club news. Headlines, a short summary, an image link and the link to the original are read from four feeds (club news sitemap, The Guardian, Sports Mole, Ara) so the feed looks like other sports apps; the full article stays on the publisher's site. Administrators only. |
 
 ## 3. Behaviour decisions
 
@@ -34,6 +35,7 @@ with the reason. Items marked **[spec gap]** fill in behaviour the report left o
 - **[spec gap]** `GET /history` returns `{ items, nextCursor: null }` in one page: history has tens of rows.
 - **[spec gap]** "Today's story" is the newest published story whose `publishDate` ≤ today in **Vietnam time (UTC+7)**; future stories stay hidden until their day.
 - News with a null `publisher` or `publishedAt` (allowed by 5.1.2) are still listed, after the dated ones (NFR-04 "unavailable" state).
+- Imported news is saved as `DRAFT` by default and an administrator publishes it (FR-25 workflow); `NEWS_AUTO_PUBLISH=true` publishes at once. It keeps the source's own `publishedAt`. An article whose `source_url` is already stored (any status) is never imported again, so a withdrawn item does not come back. The club's sitemap has no picture or summary, so they are read from the article's Open Graph (link-preview) tags.
 
 ### Match
 - **[spec gap]** Tabs: `POSTPONED` is listed under *upcoming*, `CANCELLED` under *completed* (with a null score).

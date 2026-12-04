@@ -83,6 +83,7 @@ data class CreateNewsRequest(
     val body: String? = null,
     val sourceUrl: String? = null,
     val isOfficial: Boolean = false,
+    val thumbnailUrl: String? = null,
 )
 
 @Serializable
