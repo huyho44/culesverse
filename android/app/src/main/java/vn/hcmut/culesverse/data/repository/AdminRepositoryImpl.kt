@@ -1,7 +1,7 @@
 package vn.hcmut.culesverse.data.repository
 
 import vn.hcmut.culesverse.data.ApiClient
-import vn.hcmut.culesverse.data.remote.CreateNewsRequest
+import vn.hcmut.culesverse.data.remote.NewsRequest
 import vn.hcmut.culesverse.data.remote.CreateVenueRequest
 import vn.hcmut.culesverse.data.remote.CreateWatchPartyRequest
 import vn.hcmut.culesverse.data.remote.StatusRequest
@@ -19,12 +19,14 @@ class AdminRepositoryImpl(private val client: ApiClient) : AdminRepository {
     override suspend fun news(status: String): Result<List<NewsItem>> =
         apiCall { client.api.adminNews(status).items }
 
-    override suspend fun createNews(draft: NewsDraft): Result<NewsItem> {
-        val body = CreateNewsRequest(
-            draft.title, draft.publisher, draft.summary, draft.body, draft.sourceUrl, draft.isOfficial, draft.thumbnailUrl,
-        )
-        return apiCall { client.api.createNews(body) }
-    }
+    override suspend fun createNews(draft: NewsDraft): Result<NewsItem> =
+        apiCall { client.api.createNews(draft.toRequest()) }
+
+    override suspend fun updateNews(id: String, draft: NewsDraft): Result<NewsItem> =
+        apiCall { client.api.updateNews(id, draft.toRequest()) }
+
+    private fun NewsDraft.toRequest() =
+        NewsRequest(title, publisher, summary, body, sourceUrl, isOfficial, thumbnailUrl)
 
     override suspend fun setNewsStatus(id: String, status: String): Result<NewsItem> =
         apiCall { client.api.setNewsStatus(id, StatusRequest(status)) }

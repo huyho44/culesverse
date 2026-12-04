@@ -75,8 +75,12 @@ data class DecisionRequest(val action: String, val note: String? = null)
 
 // ---------- Admin ----------
 
+/**
+ * Body of POST /admin/news (create) and PATCH /admin/news/{id} (edit). On PATCH every field is
+ * sent, nulls included (AppJson.explicitNulls), so clearing a box in the form clears the field.
+ */
 @Serializable
-data class CreateNewsRequest(
+data class NewsRequest(
     val title: String,
     val publisher: String,
     val summary: String? = null,

@@ -130,7 +130,7 @@ private fun SourceLine(n: NewsItem) {
 
 /** The newest article: a big 16:9 picture, then source, title and a 3-line summary. */
 @Composable
-private fun FeaturedNews(n: NewsItem, onClick: () -> Unit) {
+internal fun FeaturedNews(n: NewsItem, onClick: () -> Unit) {
     Column(Modifier.clip(RoundedCornerShape(12.dp)).background(Card).clickable(onClick = onClick)) {
         NewsImage(n.thumbnailUrl, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
         Column(Modifier.padding(14.dp)) {
@@ -147,7 +147,7 @@ private fun FeaturedNews(n: NewsItem, onClick: () -> Unit) {
 
 /** Every other article: text on the left, a square picture on the right (like most news apps). */
 @Composable
-private fun NewsRow(n: NewsItem, onClick: () -> Unit) {
+internal fun NewsRow(n: NewsItem, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row {
             Column(Modifier.weight(1f)) {

@@ -77,7 +77,7 @@ describe('NewsImportService.importAll', () => {
       ([arg]) => (arg as { data: Record<string, unknown>[] }).data,
     );
 
-  it('saves new items as DRAFT owned by the first admin, with image, summary and source', async () => {
+  it('NEWS_AUTO_PUBLISH=false: saves new items as DRAFT owned by the first admin, with image, summary and source', async () => {
     const result = await service.importAll();
 
     expect(result.status).toBe(PublishStatus.DRAFT);
@@ -116,7 +116,7 @@ describe('NewsImportService.importAll', () => {
     expect(saved().map((row) => row.title)).not.toContain('Club story');
   });
 
-  it('NEWS_AUTO_PUBLISH=true publishes at once; the admin who clicked owns the items', async () => {
+  it('NEWS_AUTO_PUBLISH=true (default): publishes at once; the admin who clicked owns the items', async () => {
     autoPublish = true;
 
     const result = await service.importAll('admin-2');

@@ -398,7 +398,7 @@ data class DecisionResult(val reportId: String, val status: String, val alsoReso
 
 // ---------- Admin ----------
 
-/** A news article an administrator is about to create (always saved as a DRAFT first, FR-25). */
+/** The fields of a news article an administrator writes or edits (a new one is saved as a DRAFT first, FR-25). */
 data class NewsDraft(
     val title: String,
     val publisher: String,

@@ -148,10 +148,13 @@ interface CulesApi {
     suspend fun adminNews(@Query("status") status: String? = null): Page<NewsItem>
 
     @POST("admin/news")
-    suspend fun createNews(@Body body: CreateNewsRequest): NewsItem
+    suspend fun createNews(@Body body: NewsRequest): NewsItem
 
     @PATCH("admin/news/{id}")
     suspend fun setNewsStatus(@Path("id") id: String, @Body body: StatusRequest): NewsItem
+
+    @PATCH("admin/news/{id}")
+    suspend fun updateNews(@Path("id") id: String, @Body body: NewsRequest): NewsItem
 
     @POST("admin/news-import")
     suspend fun importNews(): NewsImportResult

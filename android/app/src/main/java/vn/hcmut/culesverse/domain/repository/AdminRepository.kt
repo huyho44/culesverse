@@ -20,7 +20,10 @@ interface AdminRepository {
 
     suspend fun setNewsStatus(id: String, status: String): Result<NewsItem>
 
-    /** Reads the news sources now; new articles arrive as drafts (unless the server auto-publishes). */
+    /** Replaces every field of the article with [draft]; the status does not change. */
+    suspend fun updateNews(id: String, draft: NewsDraft): Result<NewsItem>
+
+    /** Reads the news sources now; new articles are published at once (unless the server keeps them as drafts). */
     suspend fun importNews(): Result<NewsImportResult>
 
     /** Newest first (first 50). */
