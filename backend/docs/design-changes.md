@@ -8,7 +8,7 @@ with the reason. Items marked **[spec gap]** fill in behaviour the report left o
 
 | # | Change | Reason |
 |---|---|---|
-| D-01 | New column `matches.details_synced_at timestamptz NULL` (migration `20261201091119_match_details_synced_at`) | The sync job must know whether a match's statistics/events/lineups were fetched after the final whistle, so it fetches each finished match once more and then stops (provider quota: 100 requests/day). |
+| D-01 | New column `matches.details_synced_at timestamptz NULL` (migration `20261201091119_match_details_synced_at`) | The sync job must know whether a match's statistics/events/lineups were fetched after the final whistle, so it fetches each finished match once more and then stops (no request is spent on data that can no longer change). |
 | D-02 | New column `quiz_questions.explanation varchar(500) NULL` (migration `20261201092553_quiz_question_explanation`) | FR-22 returns "any supplied explanations" with the score; the A01 schema had no place to store them. |
 | D-03 | Competition `provider_ref` is `"<league id>:<season>"` | One row per competition per season, so standings of different seasons never mix. |
 
@@ -76,10 +76,11 @@ with the reason. Items marked **[spec gap]** fill in behaviour the report left o
 | # | Change | Reason |
 |---|---|---|
 | T-01 | NestJS **12** (ESM) with **Vitest**, instead of NestJS 11 with Jest | The project was scaffolded with the current Nest CLI. |
-| T-02 | Football data from **API-Football**; development uses season **2024** | The free plan only serves 2022–2024 (report Table 4.4.1 to be updated). The provider sits behind `FootballProvider`, so another source can replace it. |
-| T-03 | Scheduled sync off by default (`SYNC_ENABLED=false`) | Protects the 100 requests/day quota while developers restart the server. |
+| T-02 | Football data from **API-Football**, season **2026** (2026/27) on the **Pro plan**; development used season 2024 on the free plan | The free plan only serves 2022–2024; the team bought the Pro plan (until 2027-01-04) to show the current season (report Table 4.4.1 to be updated). The provider sits behind `FootballProvider`, so another source can replace it. |
+| T-03 | Scheduled sync off by default (`SYNC_ENABLED=false`) | Developers restarting the server never spend provider quota; production turns it on. |
 | T-04 | `prisma` CLI is a runtime dependency | The Docker container applies pending migrations at start-up (`prisma migrate deploy`). |
 | T-05 | Deployed on **Render** (free Docker web service) with **Neon** (free PostgreSQL); the Android release build points at `https://culesverse.onrender.com/api/v1/` | No cost for the course; both give HTTPS (NFR-05) and the existing Dockerfile runs unchanged. Limitation: the free instance sleeps after 15 minutes idle and takes about a minute to wake, so the first request after a pause exceeds the 8 s app timeout (the app shows its offline banner and Retry). |
+| T-06 | Sync timings for the Pro plan: fixtures every hour, live/just-finished match details every minute, standings every 3 hours; backfill up to 40 matches per call with 250 ms between requests | The Pro plan allows 7,500 requests/day and 300/minute (free: 100/day, 10/minute). The schedule uses under 200 a day and keeps a live score at most one minute old (FR-05). |
 
 ## 5. Android client
 

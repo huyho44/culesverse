@@ -27,7 +27,8 @@ interface Envelope<T> {
 /**
  * FootballProvider backed by API-Football v3 (https://v3.football.api-sports.io).
  * Only the backend calls it, with the key from the environment (NFR-05: provider secrets
- * stay on the server). Free plan: 100 requests per day, seasons 2022-2024 only.
+ * stay on the server). Pro plan: 7,500 requests per day, 300 per minute, current season
+ * included (the free plan: 100 per day, 10 per minute, seasons 2022-2024 only).
  */
 @Injectable()
 export class ApiFootballProvider implements FootballProvider {
@@ -36,7 +37,7 @@ export class ApiFootballProvider implements FootballProvider {
 
   constructor(private readonly config: ConfigService) {}
 
-  /** 1 request: GET /fixtures?team=529&season=2024 */
+  /** 1 request: GET /fixtures?team=529&season=2026 */
   async getTeamFixtures(
     teamRef: string,
     season: number,
@@ -62,7 +63,7 @@ export class ApiFootballProvider implements FootballProvider {
     };
   }
 
-  /** 1 request: GET /standings?league=140&season=2024 */
+  /** 1 request: GET /standings?league=140&season=2026 */
   async getStandings(competitionRef: string): Promise<ProviderStanding[]> {
     const { league, season } = parseCompetitionRef(competitionRef);
     const [raw] = await this.get<{

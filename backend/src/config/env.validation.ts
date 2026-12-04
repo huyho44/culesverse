@@ -53,8 +53,9 @@ class EnvironmentVariables {
   @IsInt()
   FOOTBALL_TEAM_ID: number = 529;
 
+  /** API-Football names a season by its first year: 2026 = 2026/27 (needs a paid plan). */
   @IsInt()
-  FOOTBALL_SEASON: number = 2024;
+  FOOTBALL_SEASON: number = 2026;
 
   /**
    * Turns the scheduled match sync on (Phase 7). Off by default so that restarting the app

@@ -46,7 +46,7 @@ Edit `.env`:
 | `JWT_ACCESS_SECRET`   | a random string of at least 32 characters, e.g. `node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"` |
 | `SEED_ADMIN_PASSWORD` | the password of the seeded staff and fan accounts (at least 8 characters)                                                     |
 | `FOOTBALL_API_KEY`    | optional; leave empty to work with seed data only                                                                             |
-| `FOOTBALL_SEASON`     | `2024` on the free API-Football plan (it only serves 2022–2024)                                                               |
+| `FOOTBALL_SEASON`     | `2026` (season 2026/27) with the API-Football Pro plan; `2024` on the free plan (it only serves 2022–2024)                     |
 | `SYNC_ENABLED`        | keep `false` in development (every scheduled run spends provider quota)                                                       |
 
 ```powershell
@@ -83,10 +83,10 @@ With `FOOTBALL_API_KEY` set, sign in as admin and call (each costs provider quot
 | `POST /api/v1/admin/sync/fixtures`          | imports FC Barcelona's fixtures of `FOOTBALL_SEASON` | 1                 |
 | `POST /api/v1/admin/sync/standings`         | imports the tables of those competitions             | 1 per competition |
 | `POST /api/v1/admin/sync/matches/{matchId}` | statistics, events and lineups of one match          | 1                 |
-| `POST /api/v1/admin/sync/backfill`          | details of up to 10 finished matches that lack them (about 1 minute; repeat until `remaining` is 0) | 1 per match |
+| `POST /api/v1/admin/sync/backfill`          | details of up to 40 finished matches that lack them (under a minute; repeat until `remaining` is 0) | 1 per match |
 
-With `SYNC_ENABLED=true` the same jobs run on a schedule: fixtures every 6 hours, live and
-just-finished matches every 15 minutes, standings daily at 05:30 (Vietnam time).
+With `SYNC_ENABLED=true` the same jobs run on a schedule: fixtures every hour, live and
+just-finished matches every minute, standings every 3 hours (under 200 provider requests a day).
 
 ## 3. Run the whole backend in Docker
 
@@ -111,14 +111,15 @@ Environment variables on Render: `NODE_ENV=production`, `PORT=3000`, `DATABASE_U
 `JWT_ACCESS_SECRET` (at least 32 random characters), `FOOTBALL_API_KEY`, `FOOTBALL_SEASON`, `SYNC_ENABLED`.
 They are entered in the Render dashboard only, never committed. Migrations run when the container starts.
 
-Production holds **real data only**: the administrator account, the club profile, and what the sync
+Production holds **real data only**: the administrator and moderator accounts, the club profile, and what the sync
 imports from API-Football. News, history, stories and venues are created by the admin (`/admin/...`).
 The database is prepared once from a developer machine (a new PowerShell window, closed afterwards).
 `reset-production.ts` empties every table except the migration history, so it asks for the database
 host again:
 
 ```powershell
-$env:DATABASE_URL = "<Neon connection string>"; $env:SEED_ADMIN_PASSWORD = "<strong password>"
+$env:DATABASE_URL = "<Neon connection string>"
+$env:SEED_ADMIN_PASSWORD = "<strong password>"; $env:SEED_MODERATOR_PASSWORD = "<another strong password>"
 npx prisma migrate deploy
 node prisma/reset-production.ts --confirm=<host of the Neon connection string>
 ```

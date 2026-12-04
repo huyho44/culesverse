@@ -14,11 +14,11 @@ import { needsDetails } from './sync-rules.js';
 /** Rows created by prisma/seed.ts; the sync job never touches them. */
 const NOT_SEEDED = { NOT: { providerRef: { startsWith: 'seed-' } } };
 
-/** At most this many fixture requests per details run (quota protection). */
+/** At most this many fixture requests per details run (Barça plays one match at a time). */
 const MAX_DETAILS_PER_RUN = 5;
 
-/** At most this many fixture requests per backfill call (about one minute, see backfillDelayMs). */
-export const MAX_BACKFILL_PER_RUN = 10;
+/** At most this many fixture requests per backfill call (well under a minute, see backfillDelayMs). */
+export const MAX_BACKFILL_PER_RUN = 40;
 
 export class SyncAlreadyRunningError extends Error {}
 
@@ -34,10 +34,11 @@ export class MatchSyncService {
   /** Simple lock: the cron job and an admin trigger never run the same sync at once. */
   private readonly running = new Set<string>();
   /**
-   * Pause between backfill requests. The free plan also limits requests per minute
-   * (10/min), so 6.5 s keeps a whole backfill call under that limit. Tests set it to 0.
+   * Pause between backfill requests. The Pro plan allows 300 requests per minute
+   * (one every 0.2 s), so 250 ms always stays under it. Tests set it to 0.
+   * (The free plan allowed 10 per minute and needed 6.5 s.)
    */
-  backfillDelayMs = 6_500;
+  backfillDelayMs = 250;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -105,7 +106,7 @@ export class MatchSyncService {
 
   /**
    * Admin backfill: statistics, events and lineups of FINISHED matches that never got them
-   * (a past season imported at once, or matches the 15-minute job missed while the free
+   * (a past season imported at once, or matches the details job missed while the free
    * server slept). Newest first, at most MAX_BACKFILL_PER_RUN requests per call; call it
    * again until `remaining` is 0. A provider error (quota, rate limit) stops the run, and
    * the matches not fetched yet stay in `remaining` for the next call.

@@ -8,10 +8,13 @@ import {
 
 /**
  * When the sync runs (the "scheduled" part of "only the backend calls the provider").
- * Budget on the free API-Football plan (100 requests/day):
- *   fixtures  4 runs/day x 1 request            =  4
- *   standings 1 run/day  x ~3 competitions       =  3
- *   details   only live/just-finished matches   ~ 10-12 per match day
+ * Budget on the API-Football Pro plan (7,500 requests/day, 300/minute):
+ *   fixtures  24 runs/day x 1 request           =  24
+ *   standings  8 runs/day x ~3 competitions      = ~24
+ *   details   1 request per minute while a match is live (~2 h) + a few after it
+ *                                               ~ 130 per match day
+ * Under 200 a day, so a live score is at most one minute old. On the free plan (100/day)
+ * the old timings were fixtures every 6 h, details every 15 min, standings once a day.
  * The jobs do nothing unless SYNC_ENABLED=true, so a developer restarting the app in watch mode
  * never spends the quota by accident. waitForCompletion: a run that is still going is never
  * started a second time.
@@ -25,20 +28,23 @@ export class MatchSyncScheduler {
     private readonly config: ConfigService,
   ) {}
 
-  /** Every 6 hours: the fixture list, kick-off times, statuses and final scores. */
-  @Cron('0 */6 * * *', { name: 'sync-fixtures', waitForCompletion: true })
+  /** Every hour: the fixture list, kick-off times, statuses and final scores. */
+  @Cron('0 * * * *', { name: 'sync-fixtures', waitForCompletion: true })
   fixtures() {
     return this.run('fixtures', () => this.sync.syncFixtures());
   }
 
-  /** Every 15 minutes: live and just-finished matches (score, events, statistics, lineups). */
-  @Cron('*/15 * * * *', { name: 'sync-details', waitForCompletion: true })
+  /**
+   * Every minute: live and just-finished matches (score, events, statistics, lineups).
+   * When no match is due it only queries our database and calls nothing.
+   */
+  @Cron('* * * * *', { name: 'sync-details', waitForCompletion: true })
   details() {
     return this.run('details', () => this.sync.syncDueDetails());
   }
 
-  /** Once a day at 05:30 Vietnam time: competition tables. */
-  @Cron('30 5 * * *', {
+  /** Every 3 hours (minute 30, Vietnam time): competition tables, fresh soon after each match. */
+  @Cron('30 */3 * * *', {
     name: 'sync-standings',
     timeZone: 'Asia/Ho_Chi_Minh',
     waitForCompletion: true,

@@ -3,11 +3,11 @@ import { MatchStatus } from '@prisma/client';
 /**
  * Which matches the details job should fetch now. Pure function, unit tested in sync-rules.spec.ts.
  *
- * The free API-Football plan allows 100 requests a day, and one fixture costs 1 request,
- * so the job only fetches the matches whose data can still change:
+ * One fixture costs 1 provider request. The Pro plan (7,500 a day) could afford more, but
+ * fetching data that can no longer change is wasted, so the job only fetches these matches:
  *  - LIVE: every run (score, events and statistics move);
  *  - SCHEDULED but kick-off has passed (up to 4 hours ago): the fixtures sync runs only every
- *    6 hours, so this is how a match is noticed to have started;
+ *    hour, so this is how a match is noticed to have started;
  *  - FINISHED in the last 3 days, until one fetch has happened after the final whistle
  *    (detailsSyncedAt later than kick-off + 150 minutes), to get the final statistics.
  * Older matches are left alone; an administrator can fetch one on demand.
