@@ -17,6 +17,9 @@ const NOT_SEEDED = { NOT: { providerRef: { startsWith: 'seed-' } } };
 /** At most this many fixture requests per details run (quota protection). */
 const MAX_DETAILS_PER_RUN = 5;
 
+/** At most this many fixture requests per backfill call (about one minute, see backfillDelayMs). */
+export const MAX_BACKFILL_PER_RUN = 10;
+
 export class SyncAlreadyRunningError extends Error {}
 
 /**
@@ -30,6 +33,11 @@ export class MatchSyncService {
   private readonly logger = new Logger(MatchSyncService.name);
   /** Simple lock: the cron job and an admin trigger never run the same sync at once. */
   private readonly running = new Set<string>();
+  /**
+   * Pause between backfill requests. The free plan also limits requests per minute
+   * (10/min), so 6.5 s keeps a whole backfill call under that limit. Tests set it to 0.
+   */
+  backfillDelayMs = 6_500;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -92,6 +100,47 @@ export class MatchSyncService {
         }
       }
       return { due: due.length, synced };
+    });
+  }
+
+  /**
+   * Admin backfill: statistics, events and lineups of FINISHED matches that never got them
+   * (a past season imported at once, or matches the 15-minute job missed while the free
+   * server slept). Newest first, at most MAX_BACKFILL_PER_RUN requests per call; call it
+   * again until `remaining` is 0. A provider error (quota, rate limit) stops the run, and
+   * the matches not fetched yet stay in `remaining` for the next call.
+   */
+  syncMissingDetails() {
+    return this.exclusive('backfill', async () => {
+      const missing = {
+        ...NOT_SEEDED,
+        status: MatchStatus.FINISHED,
+        detailsSyncedAt: null,
+      };
+      const batch = await this.prisma.match.findMany({
+        where: missing,
+        orderBy: { kickoffAt: 'desc' },
+        take: MAX_BACKFILL_PER_RUN,
+        select: { providerRef: true },
+      });
+
+      let synced = 0;
+      let stoppedBy: string | null = null;
+      for (const [i, match] of batch.entries()) {
+        if (i > 0 && this.backfillDelayMs > 0) {
+          await new Promise((r) => setTimeout(r, this.backfillDelayMs));
+        }
+        try {
+          await this.fetchAndStoreDetails(match.providerRef);
+          synced++;
+        } catch (err) {
+          if (!(err instanceof ProviderError)) throw err;
+          stoppedBy = err.message; // the next requests would fail the same way
+          break;
+        }
+      }
+      const remaining = await this.prisma.match.count({ where: missing });
+      return { synced, remaining, stoppedBy };
     });
   }
 

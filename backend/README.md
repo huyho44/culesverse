@@ -83,6 +83,7 @@ With `FOOTBALL_API_KEY` set, sign in as admin and call (each costs provider quot
 | `POST /api/v1/admin/sync/fixtures`          | imports FC Barcelona's fixtures of `FOOTBALL_SEASON` | 1                 |
 | `POST /api/v1/admin/sync/standings`         | imports the tables of those competitions             | 1 per competition |
 | `POST /api/v1/admin/sync/matches/{matchId}` | statistics, events and lineups of one match          | 1                 |
+| `POST /api/v1/admin/sync/backfill`          | details of up to 10 finished matches that lack them (about 1 minute; repeat until `remaining` is 0) | 1 per match |
 
 With `SYNC_ENABLED=true` the same jobs run on a schedule: fixtures every 6 hours, live and
 just-finished matches every 15 minutes, standings daily at 05:30 (Vietnam time).
@@ -110,13 +111,21 @@ Environment variables on Render: `NODE_ENV=production`, `PORT=3000`, `DATABASE_U
 `JWT_ACCESS_SECRET` (at least 32 random characters), `FOOTBALL_API_KEY`, `FOOTBALL_SEASON`, `SYNC_ENABLED`.
 They are entered in the Render dashboard only, never committed. Migrations run when the container starts.
 
-Demo data is seeded once from a developer machine (a new PowerShell window, closed afterwards):
+Production holds **real data only**: the administrator account, the club profile, and what the sync
+imports from API-Football. News, history, stories and venues are created by the admin (`/admin/...`).
+The database is prepared once from a developer machine (a new PowerShell window, closed afterwards).
+`reset-production.ts` empties every table except the migration history, so it asks for the database
+host again:
 
 ```powershell
 $env:DATABASE_URL = "<Neon connection string>"; $env:SEED_ADMIN_PASSWORD = "<strong password>"
 npx prisma migrate deploy
-node prisma/seed.ts
+node prisma/reset-production.ts --confirm=<host of the Neon connection string>
 ```
+
+Then sign in as `admin@culesverse.local` and call `admin/sync/fixtures`, `admin/sync/standings` and
+`admin/sync/backfill` (repeat until `remaining` is 0). Do not run `prisma/seed.ts` against production:
+it adds the fake demo users, matches and posts.
 
 In production Swagger is off (`/api/docs` returns 404) and plain HTTP is redirected to HTTPS by Render.
 The free instance sleeps after 15 minutes without requests (about one minute to wake up), and the scheduled

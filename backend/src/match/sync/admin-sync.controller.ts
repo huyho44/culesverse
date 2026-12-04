@@ -41,6 +41,16 @@ export class AdminSyncController {
     return this.guard(() => this.sync.syncDueDetails());
   }
 
+  /**
+   * POST /api/v1/admin/sync/backfill -> { synced, remaining, stoppedBy }
+   * Details of up to 10 finished matches imported without them (1 request each, about 1 minute).
+   */
+  @Post('backfill')
+  @HttpCode(HttpStatus.OK)
+  backfill() {
+    return this.guard(() => this.sync.syncMissingDetails());
+  }
+
   /** POST /api/v1/admin/sync/standings -> { competitions, updated }  (1 request per competition) */
   @Post('standings')
   @HttpCode(HttpStatus.OK)
