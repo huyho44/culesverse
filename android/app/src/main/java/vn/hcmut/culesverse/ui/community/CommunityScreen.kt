@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.async
@@ -81,6 +83,17 @@ class CommunityViewModel(
         )
     }
 }) {
+    private var shownBefore = false
+
+    /**
+     * Called each time the screen comes back (from a discussion, or from another tab). The
+     * ViewModel outlives those trips, so without this the comment counts stayed as first loaded.
+     * The first call is skipped: init already loads.
+     */
+    fun onScreenResumed() {
+        if (shownBefore) load(showSpinner = false) else shownBefore = true
+    }
+
     /** FR-21: one vote per poll; the response already contains the results. */
     fun vote(pollId: String, optionId: String, onError: (String) -> Unit) {
         viewModelScope.launch {
@@ -100,6 +113,8 @@ fun CommunityScreen(
     val message = rememberMessage()
     val requireLogin = rememberRequireLogin()
     val state by vm.state.collectAsState()
+    // The nav entry is resumed again when the user returns to it: refresh comment counts and polls.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onScreenResumed() }
 
     Screen("Community") {
         StateContent(state, { vm.load() }, errorTitle = "Could not load the community") { data ->
