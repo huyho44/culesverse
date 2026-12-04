@@ -43,6 +43,7 @@ import vn.hcmut.culesverse.domain.model.Session
 import vn.hcmut.culesverse.ui.admin.AdminNewsScreen
 import vn.hcmut.culesverse.ui.admin.AdminVenuesScreen
 import vn.hcmut.culesverse.ui.common.LocalSnackbar
+import vn.hcmut.culesverse.ui.club.PlayerScreen
 import vn.hcmut.culesverse.ui.community.CommunityScreen
 import vn.hcmut.culesverse.ui.community.DiscussionScreen
 import vn.hcmut.culesverse.ui.fixtures.FixturesScreen
@@ -87,13 +88,14 @@ object Routes {
     fun venuesForMatch(matchId: String) = "match/$matchId/venues"
     fun venue(id: String) = "venue/$id"
     fun party(id: String) = "party/$id"
+    fun player(id: String) = "player/$id"
 }
 
 /** Bottom navigation tabs. [owns] lists the route prefixes that keep the tab highlighted. */
 private data class Tab(val route: String, val label: String, val icon: ImageVector, val owns: List<String>)
 
 private val TABS = listOf(
-    Tab(Routes.NEWS, "News", Icons.AutoMirrored.Filled.Article, listOf("news", "story")),
+    Tab(Routes.NEWS, "News", Icons.AutoMirrored.Filled.Article, listOf("news", "story", "player")),
     Tab(Routes.FIXTURES, "Fixtures", Icons.Filled.Event, listOf("fixtures", "match", "standings")),
     Tab(Routes.VENUES, "Venues", Icons.Filled.Place, listOf("venue", "party")),
     Tab(Routes.COMMUNITY, "Community", Icons.AutoMirrored.Filled.Chat, listOf("community", "discussion")),
@@ -180,6 +182,7 @@ fun CulesNavHost() {
                 composable("discussion/{id}") { DiscussionScreen(it.id()) }
                 composable("venue/{id}") { VenueDetailScreen(it.id()) }
                 composable("party/{id}") { WatchPartyScreen(it.id()) }
+                composable("player/{id}") { PlayerScreen(it.id()) }
             }
         }
     }

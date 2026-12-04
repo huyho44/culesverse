@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Spacer
@@ -17,13 +16,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,23 +32,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import vn.hcmut.culesverse.CulesApp
-import vn.hcmut.culesverse.domain.model.HistoryEntry
 import vn.hcmut.culesverse.domain.model.NewsItem
 import vn.hcmut.culesverse.domain.repository.ContentRepository
 import vn.hcmut.culesverse.ui.LocalNav
+import vn.hcmut.culesverse.ui.club.ClubTab
 import vn.hcmut.culesverse.ui.Routes
 import vn.hcmut.culesverse.ui.common.BlueButton
-import vn.hcmut.culesverse.ui.common.CardBox
-import vn.hcmut.culesverse.ui.common.ChipRow
 import vn.hcmut.culesverse.ui.common.EmptyState
 import vn.hcmut.culesverse.ui.common.ListPadding
 import vn.hcmut.culesverse.ui.common.LoadViewModel
@@ -68,24 +61,25 @@ import vn.hcmut.culesverse.ui.common.formatRelative
 import vn.hcmut.culesverse.ui.common.loadMoreItem
 import vn.hcmut.culesverse.ui.theme.Blue
 import vn.hcmut.culesverse.ui.theme.Card
-import vn.hcmut.culesverse.ui.theme.Garnet
 import vn.hcmut.culesverse.ui.theme.Line
 import vn.hcmut.culesverse.ui.theme.Muted
 
 /** FR-01 + NFR-02: the saved first page shows at once, then it is refreshed from the server. */
 class NewsViewModel(repo: ContentRepository) :
     PagedViewModel<NewsItem>(loader = { cursor -> repo.news(cursor) }, saved = { repo.savedNews() })
-class HistoryViewModel(repo: ContentRepository) : LoadViewModel<List<HistoryEntry>>({ repo.history() })
 class NewsDetailViewModel(id: String, repo: ContentRepository) : LoadViewModel<NewsItem>({ repo.newsItem(id) })
 
-/** Figma 01 + 02: News tab with "Updates" and "Club History". */
+/**
+ * Figma 01 + 02: News tab with "Updates" and "Club". "Club" was "Club History"; history is now
+ * one section of the club information (design-changes.md M-06).
+ */
 @Composable
 fun NewsScreen() {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
         TopBar("") { Logo(onBlue = true); Spacer(Modifier.width(16.dp)) }
-        TextTabs(listOf("Updates", "Club History"), tab) { tab = it }
-        if (tab == 0) UpdatesTab() else HistoryTab()
+        TextTabs(listOf("Updates", "Club"), tab) { tab = it }
+        if (tab == 0) UpdatesTab() else ClubTab()
     }
 }
 
@@ -164,52 +158,6 @@ internal fun NewsRow(n: NewsItem, onClick: () -> Unit) {
         }
         Spacer(Modifier.height(12.dp))
         HorizontalDivider(color = Line)
-    }
-}
-
-// ---------- Club History (FR-02, FR-03) ----------
-
-private val CATEGORIES = listOf("MILESTONE" to "Milestones", "TROPHY" to "Trophies", "LEGEND" to "Legends")
-
-@Composable
-private fun HistoryTab(vm: HistoryViewModel = viewModel { HistoryViewModel(CulesApp.container.content) }) {
-    var category by rememberSaveable { mutableIntStateOf(0) }
-    val state by vm.state.collectAsState()
-    Column {
-        ChipRow(CATEGORIES.map { it.second }, category, { category = it })
-        StateContent(state, { vm.load() }, errorTitle = "Could not load club history") { entries ->
-            val shown = entries.filter { it.category == CATEGORIES[category].first }
-            if (shown.isEmpty()) {
-                EmptyState(Icons.Filled.EmojiEvents, "Nothing here yet", "No entries in this category.")
-                return@StateContent
-            }
-            LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                itemsIndexed(shown, key = { _, e -> e.id }) { i, e -> HistoryRow(e, if (i % 2 == 0) Blue else Garnet) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HistoryRow(e: HistoryEntry, yearColor: Color) {
-    Row {
-        val year = e.eventDate?.take(4) ?: e.periodLabel ?: "—"
-        Text(
-            year,
-            color = Color.White,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.width(64.dp).clip(CircleShape).background(yearColor).padding(vertical = 6.dp),
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.width(12.dp))
-        CardBox(Modifier.weight(1f)) {
-            Text(e.title, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            e.description?.let { Spacer(Modifier.height(4.dp)); Text(it, color = Muted, fontSize = 13.sp) }
-            e.source?.let { Spacer(Modifier.height(4.dp)); Text("Source: $it", color = Muted, fontSize = 11.sp) }
-        }
     }
 }
 

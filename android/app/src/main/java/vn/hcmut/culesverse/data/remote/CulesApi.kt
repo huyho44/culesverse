@@ -40,6 +40,20 @@ interface CulesApi {
     @GET("club")
     suspend fun club(): ClubProfile
 
+    // Club information (design-changes.md A-11): squad, players, transfers from the daily club sync
+    @GET("club/squad")
+    suspend fun squad(): Squad
+
+    @GET("club/players/{id}")
+    suspend fun player(@Path("id") id: String): PlayerDetail
+
+    @GET("club/transfers")
+    suspend fun transfers(
+        @Query("direction") direction: String? = null, // IN | OUT | null = both
+        @Query("cursor") cursor: String? = null,
+        @Query("limit") limit: Int = 20,
+    ): Page<Transfer>
+
     @GET("history")
     suspend fun history(@Query("category") category: String? = null): Page<HistoryEntry>
 
@@ -158,6 +172,9 @@ interface CulesApi {
 
     @POST("admin/news-import")
     suspend fun importNews(): NewsImportResult
+
+    @POST("admin/sync/club")
+    suspend fun syncClub(): ClubSyncResult
 
     @GET("admin/venues")
     suspend fun adminVenues(@Query("status") status: String? = null, @Query("limit") limit: Int = 50): Page<AdminVenue>

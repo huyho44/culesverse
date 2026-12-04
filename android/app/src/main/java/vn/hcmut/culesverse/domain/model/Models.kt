@@ -48,12 +48,133 @@ data class NewsItem(
     val status: String? = null, // only in admin lists
 )
 
+/** GET /club. Everything after summary comes from the daily club sync and is null until it ran (A-11). */
 @Serializable
 data class ClubProfile(
     val name: String,
     val foundedYear: Int? = null,
     val stadium: String? = null,
     val summary: String? = null,
+    val logoUrl: String? = null,
+    val stadiumCity: String? = null,
+    val stadiumCapacity: Int? = null,
+    val stadiumImageUrl: String? = null,
+    val coach: Coach? = null,
+    val syncedAt: String? = null,
+)
+
+@Serializable
+data class Coach(
+    val name: String,
+    val photoUrl: String? = null,
+    val nationality: String? = null,
+    val birthDate: String? = null, // YYYY-MM-DD
+    val since: String? = null, // YYYY-MM-DD, start of the current spell at the club
+)
+
+/** GET /club/squad: the whole squad, players per position and the season leaders, in one response. */
+@Serializable
+data class Squad(
+    val season: Int,
+    val syncedAt: String? = null,
+    val positions: List<PositionCount> = emptyList(),
+    val players: List<SquadPlayer> = emptyList(),
+    /** goals, assists, appearances, minutes, rating -> top 5, highest first. */
+    val leaders: Map<String, List<Leader>> = emptyMap(),
+)
+
+@Serializable
+data class PositionCount(val position: String, val count: Int)
+
+/** Season totals over all competitions; null = the provider gave no number (shown as "–", never 0). */
+@Serializable
+data class SquadPlayer(
+    val id: String,
+    val name: String,
+    val shirtNumber: Int? = null,
+    val position: String? = null, // GOALKEEPER, DEFENDER, MIDFIELDER, ATTACKER
+    val photoUrl: String? = null,
+    val nationality: String? = null,
+    val age: Int? = null,
+    val injured: Boolean = false,
+    val appearances: Int? = null,
+    val goals: Int? = null,
+    val assists: Int? = null,
+    val rating: Double? = null,
+)
+
+@Serializable
+data class Leader(val playerId: String, val name: String, val photoUrl: String? = null, val value: Double)
+
+@Serializable
+data class SeasonNumbers(
+    val appearances: Int? = null,
+    val starts: Int? = null,
+    val minutes: Int? = null,
+    val goals: Int? = null,
+    val assists: Int? = null,
+    val yellowCards: Int? = null,
+    val redCards: Int? = null,
+    val rating: Double? = null,
+)
+
+@Serializable
+data class CompetitionNumbers(
+    val competitionName: String,
+    val competitionLogoUrl: String? = null,
+    val appearances: Int? = null,
+    val starts: Int? = null,
+    val minutes: Int? = null,
+    val goals: Int? = null,
+    val assists: Int? = null,
+    val yellowCards: Int? = null,
+    val redCards: Int? = null,
+    val rating: Double? = null,
+)
+
+/** GET /club/players/{id} */
+@Serializable
+data class PlayerDetail(
+    val id: String,
+    val name: String,
+    val fullName: String? = null,
+    val shirtNumber: Int? = null,
+    val position: String? = null,
+    val nationality: String? = null,
+    val birthDate: String? = null,
+    val age: Int? = null,
+    val birthPlace: String? = null,
+    val heightCm: Int? = null,
+    val weightKg: Int? = null,
+    val photoUrl: String? = null,
+    val injured: Boolean = false,
+    val inSquad: Boolean = true,
+    val season: Int,
+    val totals: SeasonNumbers = SeasonNumbers(),
+    val competitions: List<CompetitionNumbers> = emptyList(),
+)
+
+/** GET /club/transfers: one move, seen from Barça (IN = arrival, OUT = departure). */
+@Serializable
+data class Transfer(
+    val id: String,
+    val playerName: String,
+    val playerPhotoUrl: String? = null,
+    val date: String, // YYYY-MM-DD
+    val type: String? = null, // "Loan", "Free", "€ 20M"... null = unknown
+    val direction: String, // IN or OUT
+    val otherTeamName: String? = null,
+    val otherTeamLogoUrl: String? = null,
+)
+
+/** POST /admin/sync/club */
+@Serializable
+data class ClubSyncResult(
+    val coach: String? = null,
+    val players: Int,
+    val inSquad: Int,
+    val statRows: Int,
+    val newTransfers: Int,
 )
 
 @Serializable

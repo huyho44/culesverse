@@ -2,6 +2,7 @@ package vn.hcmut.culesverse.domain.repository
 
 import vn.hcmut.culesverse.domain.model.AdminVenue
 import vn.hcmut.culesverse.domain.model.AdminWatchParty
+import vn.hcmut.culesverse.domain.model.ClubSyncResult
 import vn.hcmut.culesverse.domain.model.NewsDraft
 import vn.hcmut.culesverse.domain.model.NewsImportResult
 import vn.hcmut.culesverse.domain.model.NewsItem
@@ -25,6 +26,9 @@ interface AdminRepository {
 
     /** Reads the news sources now; new articles are published at once (unless the server keeps them as drafts). */
     suspend fun importNews(): Result<NewsImportResult>
+
+    /** Fetches profile, coach, squad, players' numbers and transfers from the football provider now (A-11). */
+    suspend fun syncClub(): Result<ClubSyncResult>
 
     /** Newest first (first 50). */
     suspend fun venues(status: String): Result<List<AdminVenue>>

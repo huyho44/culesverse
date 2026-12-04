@@ -7,6 +7,7 @@ import vn.hcmut.culesverse.data.remote.CreateWatchPartyRequest
 import vn.hcmut.culesverse.data.remote.StatusRequest
 import vn.hcmut.culesverse.domain.model.AdminVenue
 import vn.hcmut.culesverse.domain.model.AdminWatchParty
+import vn.hcmut.culesverse.domain.model.ClubSyncResult
 import vn.hcmut.culesverse.domain.model.NewsDraft
 import vn.hcmut.culesverse.domain.model.NewsImportResult
 import vn.hcmut.culesverse.domain.model.NewsItem
@@ -32,6 +33,8 @@ class AdminRepositoryImpl(private val client: ApiClient) : AdminRepository {
         apiCall { client.api.setNewsStatus(id, StatusRequest(status)) }
 
     override suspend fun importNews(): Result<NewsImportResult> = apiCall { client.api.importNews() }
+
+    override suspend fun syncClub(): Result<ClubSyncResult> = apiCall { client.api.syncClub() }
 
     override suspend fun venues(status: String): Result<List<AdminVenue>> =
         apiCall { client.api.adminVenues(status).items }
