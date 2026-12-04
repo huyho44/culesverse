@@ -33,12 +33,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
-import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
 import kotlinx.coroutines.launch
 import vn.hcmut.culesverse.CulesApp
 import vn.hcmut.culesverse.domain.model.Session
@@ -84,7 +82,9 @@ object Routes {
     fun match(id: String) = "match/$id"
     fun standings(competitionId: String) = "standings/$competitionId"
     fun discussion(id: String) = "discussion/$id"
-    fun venuesForMatch(matchId: String) = "venues?matchId=$matchId"
+    // Its own destination, not "venues?matchId=": sharing the Venues tab's destination made the
+    // saved Fixtures stack come back whenever that tab was opened, so the user was stuck on it.
+    fun venuesForMatch(matchId: String) = "match/$matchId/venues"
     fun venue(id: String) = "venue/$id"
     fun party(id: String) = "party/$id"
 }
@@ -99,6 +99,21 @@ private val TABS = listOf(
     Tab(Routes.COMMUNITY, "Community", Icons.AutoMirrored.Filled.Chat, listOf("community", "discussion")),
     Tab(Routes.PROFILE, "Profile", Icons.Filled.Person, listOf("profile", "sign-in", "moderation", "admin")),
 )
+
+/**
+ * The highlighted tab. [openTab] keeps at most one tab root above News in the back stack, so the
+ * tab whose root is there owns everything opened from it (a venue opened from a match stays under
+ * Fixtures). With no tab root in the stack, the tab that owns the current screen.
+ */
+private fun NavHostController.selectedTab(route: String): Tab? =
+    TABS.drop(1).firstOrNull { tab -> runCatching { getBackStackEntry(tab.route) }.isSuccess }
+        ?: TABS.firstOrNull { tab -> tab.owns.any { route.startsWith(it) } }
+
+/** Tapping the tab already selected goes back to its first screen; another tab opens that tab. */
+private fun NavHostController.onTabClick(tab: Tab, selected: Boolean) {
+    if (selected && popBackStack(tab.route, inclusive = false)) return
+    openTab(tab.route)
+}
 
 fun NavHostController.openTab(route: String) = navigate(route) {
     popUpTo(graph.findStartDestination().id) { saveState = true }
@@ -144,15 +159,12 @@ fun CulesNavHost() {
         Scaffold(
             contentWindowInsets = WindowInsets(0, 0, 0, 0), // each screen's top bar handles the status bar
             snackbarHost = { SnackbarHost(snackbar) },
-            bottomBar = { BottomBar(route) { nav.openTab(it) } },
+            bottomBar = { BottomBar(nav.selectedTab(route), nav::onTabClick) },
         ) { inner ->
             NavHost(nav, startDestination = Routes.NEWS, modifier = Modifier.padding(inner).consumeWindowInsets(inner)) {
                 composable(Routes.NEWS) { NewsScreen() }
                 composable(Routes.FIXTURES) { FixturesScreen() }
-                composable(
-                    "venues?matchId={matchId}",
-                    arguments = listOf(navArgument("matchId") { type = NavType.StringType; nullable = true }),
-                ) { VenuesScreen(matchId = it.arguments?.getString("matchId")) }
+                composable(Routes.VENUES) { VenuesScreen(matchId = null) }
                 composable(Routes.COMMUNITY) { CommunityScreen() }
                 composable(Routes.PROFILE) { ProfileScreen() }
                 composable(Routes.SIGN_IN) { SignInScreen() }
@@ -163,6 +175,7 @@ fun CulesNavHost() {
                 composable("news/{id}") { NewsDetailScreen(it.id()) }
                 composable("story/{id}") { StoryScreen(it.id()) }
                 composable("match/{id}") { MatchScreen(it.id()) }
+                composable("match/{id}/venues") { VenuesScreen(matchId = it.id(), onBack = nav::popBackStack) }
                 composable("standings/{id}") { StandingsScreen(it.id()) }
                 composable("discussion/{id}") { DiscussionScreen(it.id()) }
                 composable("venue/{id}") { VenueDetailScreen(it.id()) }
@@ -174,15 +187,14 @@ fun CulesNavHost() {
 
 /** Bottom bar of the design: always visible, gold pill behind the selected tab. */
 @Composable
-private fun BottomBar(route: String, onSelect: (String) -> Unit) {
-    val current = TABS.firstOrNull { tab -> tab.owns.any { route.startsWith(it) } }
+private fun BottomBar(current: Tab?, onSelect: (tab: Tab, selected: Boolean) -> Unit) {
     HorizontalDivider(color = Line)
     NavigationBar(containerColor = Color.White) {
         TABS.forEach { tab ->
             val selected = tab == current
             NavigationBarItem(
                 selected = selected,
-                onClick = { onSelect(tab.route) },
+                onClick = { onSelect(tab, selected) },
                 icon = { Icon(tab.icon, tab.label) },
                 label = { Text(tab.label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) },
                 colors = NavigationBarItemDefaults.colors(

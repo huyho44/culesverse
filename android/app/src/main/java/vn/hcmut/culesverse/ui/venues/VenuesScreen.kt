@@ -148,9 +148,12 @@ class VenuesViewModel(
     }
 }
 
-/** Figma 05: Venues. */
+/**
+ * Figma 05: Venues. As a tab it has no back arrow; opened from a match ("Watch parties") it
+ * receives [onBack], so the user can return to that match.
+ */
 @Composable
-fun VenuesScreen(matchId: String?) {
+fun VenuesScreen(matchId: String?, onBack: (() -> Unit)? = null) {
     val vm: VenuesViewModel = viewModel(key = "venues-$matchId") { VenuesViewModel(matchId, CulesApp.container.venues, CulesApp.container.matches) }
     val nav = LocalNav.current
     val context = LocalContext.current
@@ -164,7 +167,7 @@ fun VenuesScreen(matchId: String?) {
         if (myLocation == null) message(if (granted) "Location not available yet" else "Location permission denied")
     }
 
-    Screen("Venues") {
+    Screen("Venues", onBack = onBack) {
         CityCard(vm.city) { pickCity = true }
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterPill("Use my location", selected = myLocation != null) {
