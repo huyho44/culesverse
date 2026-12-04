@@ -82,6 +82,24 @@ enum EventType {
   @@map("event_type")
 }
 
+/// Where a started match stands, finer than MatchStatus (change log D-05). Null before kick-off.
+enum MatchPhase {
+  FIRST_HALF
+  HALF_TIME
+  SECOND_HALF
+  /// Break before extra time or before a penalty shoot-out.
+  BREAK_TIME
+  EXTRA_TIME
+  PENALTIES
+  /// Suspended or interrupted by the referee.
+  SUSPENDED
+  FULL_TIME
+  AFTER_EXTRA_TIME
+  AFTER_PENALTIES
+
+  @@map("match_phase")
+}
+
 enum UgcStatus {
   VISIBLE
   HIDDEN
@@ -313,7 +331,9 @@ model Transfer {
    */
   type             String?           @db.VarChar(50)
   direction        TransferDirection
-  /** The provider sometimes does not know the other club: null, shown as "unknown club". */
+  /**
+   * The provider sometimes does not know the other club: null, shown as "unknown club".
+   */
   otherTeamName    String?           @map("other_team_name") @db.VarChar(100)
   otherTeamLogoUrl String?           @map("other_team_logo_url")
 
@@ -343,6 +363,7 @@ model Competition {
   name         String  @db.VarChar(100)
   season       String  @db.VarChar(20)
   hasStandings Boolean @default(true) @map("has_standings")
+  logoUrl      String? @map("logo_url")
 
   matches   Match[]
   standings Standing[]
@@ -351,11 +372,13 @@ model Competition {
 }
 
 model Team {
-  id          String  @id @default(uuid()) @db.Uuid
-  providerRef String  @unique @map("provider_ref") @db.VarChar(50)
-  name        String  @db.VarChar(100)
-  shortName   String? @map("short_name") @db.VarChar(20)
-  crestUrl    String? @map("crest_url")
+  id          String    @id @default(uuid()) @db.Uuid
+  providerRef String    @unique @map("provider_ref") @db.VarChar(50)
+  name        String    @db.VarChar(100)
+  shortName   String?   @map("short_name") @db.VarChar(20)
+  crestUrl    String?   @map("crest_url")
+  /// When the earlier meetings with FC Barcelona were last fetched (H2H sync, D-05); null = never.
+  h2hSyncedAt DateTime? @map("h2h_synced_at") @db.Timestamptz
 
   homeMatches Match[]          @relation("HomeTeam")
   awayMatches Match[]          @relation("AwayTeam")
@@ -363,6 +386,8 @@ model Team {
   events      MatchEvent[]
   lineups     Lineup[]
   standings   Standing[]
+  h2hHome     HeadToHead[]     @relation("H2hHome")
+  h2hAway     HeadToHead[]     @relation("H2hAway")
 
   @@map("teams")
 }
@@ -381,6 +406,13 @@ model Match {
   lastSyncedAt    DateTime    @map("last_synced_at") @db.Timestamptz
   // When statistics, events and lineups were last fetched (Phase 7 sync job); null = never.
   detailsSyncedAt DateTime?   @map("details_synced_at") @db.Timestamptz
+  // Live clock (change log D-05): the phase, and the minute played plus stoppage time ("45+2").
+  phase           MatchPhase?
+  elapsed         Int?        @db.SmallInt
+  elapsedExtra    Int?        @map("elapsed_extra") @db.SmallInt
+  // Shoot-out score, only for a match decided on penalties.
+  homePenalties   Int?        @map("home_penalties") @db.SmallInt
+  awayPenalties   Int?        @map("away_penalties") @db.SmallInt
 
   competition  Competition      @relation(fields: [competitionId], references: [id])
   homeTeam     Team             @relation("HomeTeam", fields: [homeTeamId], references: [id])
@@ -448,10 +480,38 @@ model LineupPlayer {
   shirtNumber Int?    @map("shirt_number") @db.SmallInt
   position    String? @db.VarChar(20)
   isStarter   Boolean @map("is_starter")
+  // For the pitch graphic (change log D-05): the provider's player id, a photo, and the
+  // starter's place in the formation as "row:column" (row 1 = goalkeeper, column 1 = left).
+  playerRef   String? @map("player_ref") @db.VarChar(50)
+  photoUrl    String? @map("photo_url")
+  grid        String? @db.VarChar(10)
 
   lineup Lineup @relation(fields: [lineupId], references: [id], onDelete: Cascade)
 
   @@map("lineup_players")
+}
+
+/// An earlier meeting between FC Barcelona and an opponent, for the H2H tab (change log D-05).
+/// Kept apart from matches, so past seasons never show up in the fixtures list.
+model HeadToHead {
+  id                 String   @id @default(uuid()) @db.Uuid
+  providerRef        String   @unique @map("provider_ref") @db.VarChar(50)
+  homeTeamId         String   @map("home_team_id") @db.Uuid
+  awayTeamId         String   @map("away_team_id") @db.Uuid
+  competitionName    String   @map("competition_name") @db.VarChar(100)
+  competitionLogoUrl String?  @map("competition_logo_url")
+  season             String   @db.VarChar(20)
+  kickoffAt          DateTime @map("kickoff_at") @db.Timestamptz
+  homeScore          Int      @map("home_score") @db.SmallInt
+  awayScore          Int      @map("away_score") @db.SmallInt
+  homePenalties      Int?     @map("home_penalties") @db.SmallInt
+  awayPenalties      Int?     @map("away_penalties") @db.SmallInt
+
+  homeTeam Team @relation("H2hHome", fields: [homeTeamId], references: [id])
+  awayTeam Team @relation("H2hAway", fields: [awayTeamId], references: [id])
+
+  @@index([homeTeamId, awayTeamId, kickoffAt], map: "idx_h2h_teams_kickoff")
+  @@map("head_to_head_matches")
 }
 
 model Standing {

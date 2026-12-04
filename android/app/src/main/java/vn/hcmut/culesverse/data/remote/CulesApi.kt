@@ -89,6 +89,9 @@ interface CulesApi {
     @GET("matches/{id}/highlights")
     suspend fun highlights(@Path("id") id: String): Page<Highlight>
 
+    @GET("matches/{id}/h2h")
+    suspend fun headToHead(@Path("id") id: String): HeadToHead
+
     @GET("competitions/{id}/standings")
     suspend fun standings(@Path("id") competitionId: String): Standings
 

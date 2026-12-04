@@ -105,9 +105,10 @@ open class PagedViewModel<T>(
 
     init { refresh() }
 
-    fun refresh() {
+    /** [showProgress] = false for a quiet reload (live matches every 30 s): no progress bar. */
+    fun refresh(showProgress: Boolean = true) {
         job?.cancel()
-        _state.value = _state.value.reloading()
+        _state.value = _state.value.reloading(showProgress)
         job = viewModelScope.launch {
             if (_state.value is UiState.Loading) {
                 // Nothing on screen yet: show the saved copy (no "load more" until the server answers).

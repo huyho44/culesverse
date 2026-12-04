@@ -42,6 +42,19 @@ describe('Administration (e2e)', () => {
     expect(await f.db.player.count()).toBe(0);
   });
 
+  it('A-12: only an administrator can run the H2H sync; with no opponents it calls nothing', async () => {
+    const member = await f.user();
+    await api(app, member.token).post('/admin/sync/h2h').expect(403);
+    // No imported match of the club this season: nothing is due, so the provider is not called.
+    const res = await as().post('/admin/sync/h2h').expect(200);
+    expect(res.body).toEqual({
+      opponents: 0,
+      due: 0,
+      synced: 0,
+      stoppedBy: null,
+    });
+  });
+
   describe('FR-25 news, history, highlights', () => {
     it('AC: an item needs a title and source; it is public only once published; withdrawing removes it', async () => {
       await as().post('/admin/news').send({ title: 'No source' }).expect(400);

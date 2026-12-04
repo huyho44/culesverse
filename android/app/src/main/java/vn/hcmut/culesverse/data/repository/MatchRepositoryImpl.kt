@@ -5,6 +5,7 @@ import vn.hcmut.culesverse.data.local.CacheDao
 import vn.hcmut.culesverse.data.local.toEntity
 import vn.hcmut.culesverse.data.local.toModel
 import vn.hcmut.culesverse.domain.model.Cached
+import vn.hcmut.culesverse.domain.model.HeadToHead
 import vn.hcmut.culesverse.domain.model.Highlight
 import vn.hcmut.culesverse.domain.model.MatchEvents
 import vn.hcmut.culesverse.domain.model.MatchLineups
@@ -19,7 +20,7 @@ class MatchRepositoryImpl(private val client: ApiClient, private val cache: Cach
 
     override suspend fun matches(status: String, cursor: String?, limit: Int): Result<Page<MatchSummary>> {
         val result = apiCall { client.api.matches(status, cursor, limit) }
-        // Only the first page of the Fixtures tab is kept (other callers ask for 1 or 50 matches).
+        // Only the first page of each Matches tab is kept (other callers ask for 1 or 50 matches).
         if (cursor == null && limit == PAGE_SIZE) {
             cache.record(CacheDao.matchesKey(status), result) { page, now ->
                 cache.replaceMatches(status, page.items.mapIndexed { i, m -> m.toEntity(status, i) }, now)
@@ -48,4 +49,7 @@ class MatchRepositoryImpl(private val client: ApiClient, private val cache: Cach
 
     override suspend fun standings(competitionId: String): Result<Standings> =
         apiCall { client.api.standings(competitionId) }
+
+    override suspend fun headToHead(matchId: String): Result<HeadToHead> =
+        apiCall { client.api.headToHead(matchId) }
 }

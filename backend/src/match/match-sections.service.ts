@@ -7,7 +7,13 @@ import {
   hasStarted,
   sideOf,
   splitLineup,
+  summarizeMeetings,
+  toScore,
 } from './match.mapper.js';
+
+/** The H2H tab lists at most this many earlier meetings (the sync keeps 10 per opponent). */
+const H2H_LIMIT = 10;
+const TEAM = { select: { id: true, name: true, crestUrl: true } } as const;
 
 /**
  * The sections of the match page: statistics, events, lineups and highlights.
@@ -63,7 +69,7 @@ export class MatchSectionsService {
     const rows = await this.prisma.lineup.findMany({
       where: { matchId },
       include: {
-        team: { select: { id: true, name: true, crestUrl: true } },
+        team: TEAM,
         players: true,
       },
     });
@@ -104,11 +110,53 @@ export class MatchSectionsService {
     return { items, nextCursor: null };
   }
 
+  /**
+   * H2H tab (change log D-05): the meetings of the two clubs before this match, newest first,
+   * with a win/draw/win summary seen from this match's home team. Filled by the daily H2H sync.
+   */
+  async headToHead(matchId: string) {
+    const match = await this.findMatch(matchId);
+    const { homeTeamId: a, awayTeamId: b } = match;
+    const rows = await this.prisma.headToHead.findMany({
+      where: {
+        OR: [
+          { homeTeamId: a, awayTeamId: b },
+          { homeTeamId: b, awayTeamId: a },
+        ],
+        kickoffAt: { lt: match.kickoffAt },
+      },
+      orderBy: { kickoffAt: 'desc' },
+      take: H2H_LIMIT,
+      include: { homeTeam: TEAM, awayTeam: TEAM },
+    });
+    const meetings = rows.map((r) => ({
+      id: r.id,
+      kickoffAt: r.kickoffAt,
+      competition: { name: r.competitionName, logoUrl: r.competitionLogoUrl },
+      season: r.season,
+      homeTeam: r.homeTeam,
+      awayTeam: r.awayTeam,
+      score: { home: r.homeScore, away: r.awayScore },
+      penalties: toScore(r.homePenalties, r.awayPenalties),
+    }));
+    return {
+      matchId,
+      available: meetings.length > 0,
+      summary: summarizeMeetings(rows, a),
+      meetings,
+    };
+  }
+
   /** Every section answers 404 when the match itself does not exist. */
   private async findMatch(matchId: string) {
     const match = await this.prisma.match.findUnique({
       where: { id: matchId },
-      select: { status: true, homeTeamId: true, awayTeamId: true },
+      select: {
+        status: true,
+        homeTeamId: true,
+        awayTeamId: true,
+        kickoffAt: true,
+      },
     });
     if (!match) throw AppException.notFound('Match');
     return match;

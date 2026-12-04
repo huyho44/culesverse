@@ -23,6 +23,23 @@ export const MAX_BACKFILL_PER_RUN = 40;
 export class SyncAlreadyRunningError extends Error {}
 
 /**
+ * Creates or updates a team by its provider id and returns our id. Shared by the match sync
+ * and the H2H sync (h2h-sync.service.ts), so a team is written the same way everywhere.
+ */
+export async function upsertTeam(
+  tx: Prisma.TransactionClient,
+  t: ProviderTeam,
+): Promise<string> {
+  const team = await tx.team.upsert({
+    where: { providerRef: t.ref },
+    create: { providerRef: t.ref, name: t.name, crestUrl: t.crestUrl },
+    update: { name: t.name, crestUrl: t.crestUrl },
+    select: { id: true },
+  });
+  return team.id;
+}
+
+/**
  * Phase 7: imports fixtures, results, statistics, events, lineups and standings from the
  * football provider into the Match module's tables (report Table 4.5.1, "Match sync job").
  * Only this service writes provider data; the app only reads our database (NFR-05).
@@ -181,7 +198,7 @@ export class MatchSyncService {
           const now = new Date();
           const teamIds = new Map<string, string>();
           for (const r of rows)
-            teamIds.set(r.team.ref, await this.upsertTeam(tx, r.team));
+            teamIds.set(r.team.ref, await upsertTeam(tx, r.team));
           // The table is replaced as a whole: positions shift together.
           await tx.standing.deleteMany({ where: { competitionId: c.id } });
           await tx.standing.createMany({
@@ -229,12 +246,17 @@ export class MatchSyncService {
         providerRef: f.competition.ref,
         name: f.competition.name,
         season: f.competition.season,
+        logoUrl: f.competition.logoUrl,
       },
-      update: { name: f.competition.name, season: f.competition.season },
+      update: {
+        name: f.competition.name,
+        season: f.competition.season,
+        logoUrl: f.competition.logoUrl,
+      },
       select: { id: true },
     });
-    const homeTeamId = await this.upsertTeam(tx, f.home);
-    const awayTeamId = await this.upsertTeam(tx, f.away);
+    const homeTeamId = await upsertTeam(tx, f.home);
+    const awayTeamId = await upsertTeam(tx, f.away);
 
     const data = {
       competitionId: competition.id,
@@ -245,6 +267,12 @@ export class MatchSyncService {
       homeScore: f.homeScore, // null stays null: never shown as 0-0 (FR-05)
       awayScore: f.awayScore,
       stadium: f.stadium,
+      // Live clock (D-05): refreshed every minute by the details job while the match is live.
+      phase: f.phase,
+      elapsed: f.elapsed,
+      elapsedExtra: f.elapsedExtra,
+      homePenalties: f.homePenalties,
+      awayPenalties: f.awayPenalties,
       lastSyncedAt: new Date(),
     };
     const match = await tx.match.upsert({
@@ -266,16 +294,6 @@ export class MatchSyncService {
     return match.id;
   }
 
-  private async upsertTeam(tx: Prisma.TransactionClient, t: ProviderTeam) {
-    const team = await tx.team.upsert({
-      where: { providerRef: t.ref },
-      create: { providerRef: t.ref, name: t.name, crestUrl: t.crestUrl },
-      update: { name: t.name, crestUrl: t.crestUrl },
-      select: { id: true },
-    });
-    return team.id;
-  }
-
   /** Statistics, events and lineups are replaced as a whole with the provider's latest version. */
   private async replaceDetails(
     tx: Prisma.TransactionClient,
@@ -283,8 +301,8 @@ export class MatchSyncService {
     d: ProviderMatchDetails,
   ) {
     const teamId = new Map([
-      [d.fixture.home.ref, await this.upsertTeam(tx, d.fixture.home)],
-      [d.fixture.away.ref, await this.upsertTeam(tx, d.fixture.away)],
+      [d.fixture.home.ref, await upsertTeam(tx, d.fixture.home)],
+      [d.fixture.away.ref, await upsertTeam(tx, d.fixture.away)],
     ]);
     const known = <T extends { teamRef: string }>(rows: T[]) =>
       rows.filter((r) => teamId.has(r.teamRef));

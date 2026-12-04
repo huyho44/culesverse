@@ -7,7 +7,12 @@ import {
   MatchListQueryDto,
   MatchListStatus,
 } from './dto/match-list-query.dto.js';
-import { MATCH_SUMMARY_SELECT, toMatchSummary } from './match.mapper.js';
+import {
+  goalsBySide,
+  MATCH_SUMMARY_SELECT,
+  toMatchSummary,
+  toScore,
+} from './match.mapper.js';
 
 /**
  * Which stored statuses belong to each tab, and in which order the tab is sorted (C-02).
@@ -73,6 +78,7 @@ export class MatchService {
    * FR-05. The detail page also needs entry points to the other sections:
    * the discussion id, the number of published highlights, and the number of watch parties
    * that GET /watch-parties?matchId= would list (upcoming, published, at a published venue).
+   * D-05: the scorers of each team, for the match header.
    */
   async get(id: string) {
     const match = await this.prisma.match.findUnique({
@@ -80,7 +86,17 @@ export class MatchService {
       select: {
         ...MATCH_SUMMARY_SELECT,
         stadium: true,
+        homeTeamId: true,
         discussion: { select: { id: true } },
+        events: {
+          select: {
+            teamId: true,
+            minute: true,
+            extraMinute: true,
+            type: true,
+            playerName: true,
+          },
+        },
         _count: {
           select: {
             highlights: { where: { status: PublishStatus.PUBLISHED } },
@@ -100,6 +116,11 @@ export class MatchService {
     return {
       ...toMatchSummary(match),
       stadium: match.stadium,
+      goals: goalsBySide(
+        match.events,
+        match.homeTeamId,
+        toScore(match.homeScore, match.awayScore),
+      ),
       discussionId: match.discussion?.id ?? null,
       highlightCount: match._count.highlights,
       watchPartyCount: match._count.watchParties,

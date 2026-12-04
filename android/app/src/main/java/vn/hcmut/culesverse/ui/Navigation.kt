@@ -6,9 +6,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -46,9 +46,9 @@ import vn.hcmut.culesverse.ui.common.LocalSnackbar
 import vn.hcmut.culesverse.ui.club.PlayerScreen
 import vn.hcmut.culesverse.ui.community.CommunityScreen
 import vn.hcmut.culesverse.ui.community.DiscussionScreen
-import vn.hcmut.culesverse.ui.fixtures.FixturesScreen
-import vn.hcmut.culesverse.ui.fixtures.MatchScreen
-import vn.hcmut.culesverse.ui.fixtures.StandingsScreen
+import vn.hcmut.culesverse.ui.matches.MatchScreen
+import vn.hcmut.culesverse.ui.matches.MatchesScreen
+import vn.hcmut.culesverse.ui.matches.StandingsScreen
 import vn.hcmut.culesverse.ui.news.NewsDetailScreen
 import vn.hcmut.culesverse.ui.news.NewsScreen
 import vn.hcmut.culesverse.ui.news.StoryScreen
@@ -69,7 +69,7 @@ val LocalNav = staticCompositionLocalOf<NavHostController> { error("No NavContro
 /** All destinations. Functions build a route with its argument. */
 object Routes {
     const val NEWS = "news"
-    const val FIXTURES = "fixtures"
+    const val MATCHES = "matches"
     const val VENUES = "venues"
     const val COMMUNITY = "community"
     const val PROFILE = "profile"
@@ -84,7 +84,7 @@ object Routes {
     fun standings(competitionId: String) = "standings/$competitionId"
     fun discussion(id: String) = "discussion/$id"
     // Its own destination, not "venues?matchId=": sharing the Venues tab's destination made the
-    // saved Fixtures stack come back whenever that tab was opened, so the user was stuck on it.
+    // saved Matches stack come back whenever that tab was opened, so the user was stuck on it.
     fun venuesForMatch(matchId: String) = "match/$matchId/venues"
     fun venue(id: String) = "venue/$id"
     fun party(id: String) = "party/$id"
@@ -96,7 +96,7 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 
 private val TABS = listOf(
     Tab(Routes.NEWS, "News", Icons.AutoMirrored.Filled.Article, listOf("news", "story", "player")),
-    Tab(Routes.FIXTURES, "Fixtures", Icons.Filled.Event, listOf("fixtures", "match", "standings")),
+    Tab(Routes.MATCHES, "Matches", Icons.Filled.SportsSoccer, listOf("matches", "match", "standings")),
     Tab(Routes.VENUES, "Venues", Icons.Filled.Place, listOf("venue", "party")),
     Tab(Routes.COMMUNITY, "Community", Icons.AutoMirrored.Filled.Chat, listOf("community", "discussion")),
     Tab(Routes.PROFILE, "Profile", Icons.Filled.Person, listOf("profile", "sign-in", "moderation", "admin")),
@@ -105,7 +105,7 @@ private val TABS = listOf(
 /**
  * The highlighted tab. [openTab] keeps at most one tab root above News in the back stack, so the
  * tab whose root is there owns everything opened from it (a venue opened from a match stays under
- * Fixtures). With no tab root in the stack, the tab that owns the current screen.
+ * Matches). With no tab root in the stack, the tab that owns the current screen.
  */
 private fun NavHostController.selectedTab(route: String): Tab? =
     TABS.drop(1).firstOrNull { tab -> runCatching { getBackStackEntry(tab.route) }.isSuccess }
@@ -165,7 +165,7 @@ fun CulesNavHost() {
         ) { inner ->
             NavHost(nav, startDestination = Routes.NEWS, modifier = Modifier.padding(inner).consumeWindowInsets(inner)) {
                 composable(Routes.NEWS) { NewsScreen() }
-                composable(Routes.FIXTURES) { FixturesScreen() }
+                composable(Routes.MATCHES) { MatchesScreen() }
                 composable(Routes.VENUES) { VenuesScreen(matchId = null) }
                 composable(Routes.COMMUNITY) { CommunityScreen() }
                 composable(Routes.PROFILE) { ProfileScreen() }

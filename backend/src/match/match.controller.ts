@@ -46,6 +46,12 @@ export class MatchController {
     return this.sections.events(matchId);
   }
 
+  /** GET /api/v1/matches/:matchId/h2h -> { available, summary, meetings }  (change log A-12) */
+  @Get(':matchId/h2h')
+  headToHead(@Param('matchId', ParseIdPipe) matchId: string) {
+    return this.sections.headToHead(matchId);
+  }
+
   /** GET /api/v1/matches/:matchId/lineups */
   @Get(':matchId/lineups')
   lineups(@Param('matchId', ParseIdPipe) matchId: string) {

@@ -36,3 +36,29 @@ export function needsDetails(
       return false; // POSTPONED, CANCELLED
   }
 }
+
+/** Earlier meetings are fetched again at least this often, even without a new meeting. */
+export const H2H_REFRESH_DAYS = 30;
+
+/**
+ * Which opponents the daily H2H job should fetch now (change log D-05). Earlier meetings only
+ * change when the two clubs play again, so an opponent costs 1 request the first time, then
+ * 1 request after each new meeting (and a monthly refresh), not 1 request every day:
+ *  - never fetched (h2hSyncedAt null);
+ *  - a meeting finished after the last fetch (lastMeetingAt = kick-off of the latest finished
+ *    meeting; the match counts as finished MATCH_LENGTH_MS after kick-off);
+ *  - the last fetch is older than H2H_REFRESH_DAYS.
+ */
+export function h2hDue(
+  o: { h2hSyncedAt: Date | null; lastMeetingAt: Date | null },
+  now: Date,
+): boolean {
+  if (o.h2hSyncedAt === null) return true;
+  const synced = o.h2hSyncedAt.getTime();
+  if (
+    o.lastMeetingAt !== null &&
+    synced < o.lastMeetingAt.getTime() + MATCH_LENGTH_MS
+  )
+    return true;
+  return now.getTime() - synced > H2H_REFRESH_DAYS * 24 * HOUR;
+}

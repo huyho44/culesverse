@@ -1,5 +1,6 @@
 import {
   EventType,
+  MatchPhase,
   MatchStatus,
   PublishStatus,
   UserRole,
@@ -13,6 +14,7 @@ describe('Match (e2e)', () => {
   let f: Factory;
   let finished: Awaited<ReturnType<Factory['match']>>;
   let upcoming: Awaited<ReturnType<Factory['match']>>;
+  let live: Awaited<ReturnType<Factory['match']>>;
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -40,7 +42,7 @@ describe('Match (e2e)', () => {
       status: MatchStatus.SCHEDULED,
       kickoffAt: hoursFromNow(24),
     });
-    await f.match({
+    live = await f.match({
       status: MatchStatus.LIVE,
       kickoffAt: hoursFromNow(-1),
       homeScore: 1,
@@ -251,5 +253,120 @@ describe('Match (e2e)', () => {
       .get(`/competitions/${cup.competition.id}/standings`)
       .expect(200);
     expect(none.body.available).toBe(false);
+  });
+
+  describe('Match centre (change log D-05 / A-12)', () => {
+    it('a live match card has its phase and minute with stoppage time; a finished one has none', async () => {
+      await f.db.match.update({
+        where: { id: live.id },
+        data: { phase: MatchPhase.FIRST_HALF, elapsed: 45, elapsedExtra: 2 },
+      });
+      const res = await api(app).get('/matches?status=live').expect(200);
+      expect(res.body.items[0]).toMatchObject({
+        id: live.id,
+        phase: 'FIRST_HALF',
+        liveMinute: { elapsed: 45, extra: 2 },
+        penalties: null,
+        competition: { logoUrl: null },
+      });
+
+      const done = await api(app).get(`/matches/${finished.id}`).expect(200);
+      expect(done.body.liveMinute).toBeNull();
+    });
+
+    it('the match page lists the scorers under their team in match order', async () => {
+      const res = await api(app).get(`/matches/${finished.id}`).expect(200);
+      expect(
+        res.body.goals.home.map((g: { playerName: string }) => g.playerName),
+      ).toEqual(['Early', 'Late']);
+      expect(res.body.goals.home[1]).toMatchObject({
+        minute: 90,
+        extraMinute: 3,
+      });
+      expect(res.body.goals.away).toEqual([]); // the yellow card is not a goal
+    });
+
+    it("lineup players carry a photo and a starter's place on the pitch", async () => {
+      await f.db.lineupPlayer.updateMany({
+        where: { playerName: 'Keeper' },
+        data: { grid: '1:1', photoUrl: 'https://example.com/keeper.png' },
+      });
+      const res = await api(app)
+        .get(`/matches/${finished.id}/lineups`)
+        .expect(200);
+      expect(res.body.lineups[0].starters[0]).toEqual({
+        playerName: 'Keeper',
+        shirtNumber: 1,
+        position: 'G',
+        photoUrl: 'https://example.com/keeper.png',
+        grid: '1:1',
+      });
+      expect(res.body.lineups[0].substitutes[0].grid).toBeNull();
+    });
+
+    it('H2H lists earlier meetings newest first with a summary seen from the home team', async () => {
+      const { home, away, kickoffAt } = finished;
+      const before = (days: number) =>
+        new Date(kickoffAt.getTime() - days * 24 * 60 * 60 * 1000);
+      const meeting = (
+        ref: string,
+        homeTeamId: string,
+        awayTeamId: string,
+        score: [number, number],
+        at: Date,
+        penalties: [number, number] | null = null,
+      ) => ({
+        providerRef: ref,
+        homeTeamId,
+        awayTeamId,
+        homeScore: score[0],
+        awayScore: score[1],
+        homePenalties: penalties?.[0] ?? null,
+        awayPenalties: penalties?.[1] ?? null,
+        competitionName: 'LaLiga',
+        season: '2025',
+        kickoffAt: at,
+      });
+      await f.db.headToHead.createMany({
+        data: [
+          meeting('h1', home.id, away.id, [2, 0], before(100)), // home team won
+          meeting('h2', away.id, home.id, [1, 1], before(30), [3, 4]), // draw, on penalties
+          meeting('h3', away.id, home.id, [2, 1], before(200)), // away team won
+          meeting('h4', home.id, away.id, [5, 0], before(-10)), // after this match: not listed
+        ],
+      });
+
+      const res = await api(app).get(`/matches/${finished.id}/h2h`).expect(200);
+      expect(res.body.available).toBe(true);
+      expect(res.body.summary).toEqual({
+        played: 3,
+        homeWins: 1,
+        draws: 1,
+        awayWins: 1,
+      });
+      expect(res.body.meetings.map((m: { score: object }) => m.score)).toEqual([
+        { home: 1, away: 1 },
+        { home: 2, away: 0 },
+        { home: 2, away: 1 },
+      ]);
+      expect(res.body.meetings[0]).toMatchObject({
+        competition: { name: 'LaLiga', logoUrl: null },
+        homeTeam: { id: away.id },
+        penalties: { home: 3, away: 4 },
+      });
+    });
+
+    it('H2H without earlier meetings is unavailable, not an error; an unknown match is 404', async () => {
+      const res = await api(app).get(`/matches/${upcoming.id}/h2h`).expect(200);
+      expect(res.body).toEqual({
+        matchId: upcoming.id,
+        available: false,
+        summary: { played: 0, homeWins: 0, draws: 0, awayWins: 0 },
+        meetings: [],
+      });
+      await api(app)
+        .get('/matches/00000000-0000-4000-8000-000000000000/h2h')
+        .expect(404);
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { EventType, MatchStatus } from '@prisma/client';
+import { EventType, MatchPhase, MatchStatus } from '@prisma/client';
 import type {
   ProviderEvent,
   ProviderFixture,
@@ -23,12 +23,13 @@ export interface RawFixture {
   fixture: {
     id: number;
     date: string; // ISO 8601 with offset, e.g. 2024-08-17T19:30:00+00:00
-    status: { short: string };
+    status: { short: string; elapsed?: number | null; extra?: number | null };
     venue?: { name?: string | null } | null;
   };
-  league: { id: number; name: string; season: number };
+  league: { id: number; name: string; season: number; logo?: string | null };
   teams: { home: RawTeam; away: RawTeam };
   goals: { home: number | null; away: number | null };
+  score?: { penalty?: { home: number | null; away: number | null } | null };
   events?: RawEvent[];
   lineups?: RawLineup[];
   statistics?: RawTeamStatistics[];
@@ -44,7 +45,13 @@ interface RawEvent {
 }
 
 interface RawLineupPlayer {
-  player: { name: string; number: number | null; pos: string | null };
+  player: {
+    id?: number | null;
+    name: string;
+    number: number | null;
+    pos: string | null;
+    grid?: string | null;
+  };
 }
 
 interface RawLineup {
@@ -99,9 +106,39 @@ export function mapStatus(short: string): MatchStatus {
   return STATUS[short] ?? MatchStatus.SCHEDULED;
 }
 
+/**
+ * API-Football status codes -> the finer phase shown on the match card (change log D-05).
+ * Codes before kick-off, postponed or cancelled have no phase (null).
+ */
+const PHASE: Record<string, MatchPhase> = {
+  '1H': MatchPhase.FIRST_HALF,
+  HT: MatchPhase.HALF_TIME,
+  '2H': MatchPhase.SECOND_HALF,
+  ET: MatchPhase.EXTRA_TIME,
+  BT: MatchPhase.BREAK_TIME,
+  P: MatchPhase.PENALTIES,
+  SUSP: MatchPhase.SUSPENDED,
+  INT: MatchPhase.SUSPENDED,
+  LIVE: MatchPhase.SECOND_HALF, // "in progress", half unknown: rare, shown with its minute
+  FT: MatchPhase.FULL_TIME,
+  AWD: MatchPhase.FULL_TIME,
+  WO: MatchPhase.FULL_TIME,
+  AET: MatchPhase.AFTER_EXTRA_TIME,
+  PEN: MatchPhase.AFTER_PENALTIES,
+};
+
+export function mapPhase(short: string): MatchPhase | null {
+  return PHASE[short] ?? null;
+}
+
 /** Competition ref = "<league id>:<season>": one row per competition per season. */
 export function competitionRef(leagueId: number, season: number): string {
   return `${leagueId}:${season}`;
+}
+
+/** The provider serves every player's photo at a fixed address built from the player id. */
+export function playerPhotoUrl(playerId: number | string): string {
+  return `https://media.api-sports.io/football/players/${playerId}.png`;
 }
 
 export function parseCompetitionRef(ref: string): {
@@ -117,12 +154,17 @@ function toTeam(t: RawTeam): ProviderTeam {
 }
 
 export function toFixture(raw: RawFixture): ProviderFixture {
+  const status = raw.fixture.status;
+  const penalty = raw.score?.penalty;
+  const hasPenalties =
+    penalty != null && penalty.home !== null && penalty.away !== null;
   return {
     ref: String(raw.fixture.id),
     competition: {
       ref: competitionRef(raw.league.id, raw.league.season),
       name: raw.league.name,
       season: String(raw.league.season),
+      logoUrl: raw.league.logo ?? null,
     },
     home: toTeam(raw.teams.home),
     away: toTeam(raw.teams.away),
@@ -131,7 +173,27 @@ export function toFixture(raw: RawFixture): ProviderFixture {
     homeScore: raw.goals.home,
     awayScore: raw.goals.away,
     stadium: raw.fixture.venue?.name ?? null,
+    phase: mapPhase(status.short),
+    elapsed: status.elapsed ?? null,
+    elapsedExtra: status.extra ?? null,
+    homePenalties: hasPenalties ? penalty.home : null,
+    awayPenalties: hasPenalties ? penalty.away : null,
   };
+}
+
+/**
+ * H2H tab (change log D-05): only meetings played to the end count. A postponed,
+ * cancelled or abandoned match (or one with a missing score) is left out.
+ */
+export function toHeadToHead(raw: RawFixture[]): ProviderFixture[] {
+  return raw
+    .map(toFixture)
+    .filter(
+      (f) =>
+        f.status === MatchStatus.FINISHED &&
+        f.homeScore !== null &&
+        f.awayScore !== null,
+    );
 }
 
 /** Provider labels -> our statistic types. Labels not listed here are not stored. */
@@ -225,6 +287,10 @@ export function toLineups(raw: RawLineup[]): ProviderLineup[] {
       shirtNumber: player.number,
       position: player.pos,
       isStarter,
+      playerRef: player.id ? String(player.id) : null,
+      photoUrl: player.id ? playerPhotoUrl(player.id) : null,
+      // Substitutes have no place on the pitch; the provider sends null for them.
+      grid: isStarter ? (player.grid ?? null) : null,
     }));
   return raw.map((l) => ({
     teamRef: String(l.team.id),

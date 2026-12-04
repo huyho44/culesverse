@@ -3,6 +3,7 @@ package vn.hcmut.culesverse.ui.community
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -132,11 +133,34 @@ class DiscussionViewModel(
     }
 }
 
+@Composable
+private fun discussionViewModel(id: String): DiscussionViewModel =
+    viewModel(key = "discussion-$id") { DiscussionViewModel(id, CulesApp.container.community, CulesApp.container.moderation) }
+
 /** Figma 09: Match discussion. */
 @Composable
 fun DiscussionScreen(id: String) {
-    val vm: DiscussionViewModel = viewModel(key = "discussion-$id") { DiscussionViewModel(id, CulesApp.container.community, CulesApp.container.moderation) }
+    val vm = discussionViewModel(id)
     val nav = LocalNav.current
+    val state by vm.state.collectAsState()
+    val title = (state as? UiState.Success)?.data?.discussion?.title ?: "Discussion"
+    Screen(title, onBack = nav::popBackStack) {
+        DiscussionBody(vm, inline = false)
+    }
+}
+
+/**
+ * The match page's Comments tab (change log M-07): the same discussion inside a page that
+ * already scrolls, so the comments are plain rows and the composer sits above them.
+ */
+@Composable
+fun DiscussionInline(id: String) {
+    Column { DiscussionBody(discussionViewModel(id), inline = true) }
+}
+
+/** Comments with replies, the composer and the report dialog: shared by the screen and the inline tab. */
+@Composable
+private fun ColumnScope.DiscussionBody(vm: DiscussionViewModel, inline: Boolean) {
     val message = rememberMessage()
     val requireLogin = rememberRequireLogin()
     val myId = currentSession()?.userId
@@ -144,32 +168,16 @@ fun DiscussionScreen(id: String) {
     var replyTo by remember { mutableStateOf<Comment?>(null) }
     var reporting by remember { mutableStateOf<String?>(null) }
 
-    val title = (state as? UiState.Success)?.data?.discussion?.title ?: "Discussion"
-    Screen(title, onBack = nav::popBackStack) {
-        StateContent(state, vm::load, errorTitle = "Could not load comments") { page ->
-            val actions = CommentActions(
-                onReply = { c -> requireLogin { replyTo = c } },
-                onReport = { c -> requireLogin { reporting = c.id } },
-                onDelete = { c -> vm.delete(c.id, message) },
-                myId = myId,
-            )
-            if (page.items.isEmpty()) {
-                Column(Modifier.weight(1f)) {
-                    EmptyState(Icons.AutoMirrored.Filled.Chat, "No comments yet", "Start the conversation.")
-                }
-            } else {
-                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp)) {
-                    items(page.items, key = { it.id }) { c ->
-                        CommentItem(c, isReply = false, actions)
-                        c.replies.forEach { r -> CommentItem(r, isReply = true, actions) }
-                    }
-                    if (page.nextCursor != null) item {
-                        Text("Load more", color = Blue, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = vm::loadMore).padding(8.dp))
-                    }
-                }
-            }
+    StateContent(state, vm::load, errorTitle = "Could not load comments") { page ->
+        val actions = CommentActions(
+            onReply = { c -> requireLogin { replyTo = c } },
+            onReport = { c -> requireLogin { reporting = c.id } },
+            onDelete = { c -> vm.delete(c.id, message) },
+            myId = myId,
+        )
+        val composer: @Composable () -> Unit = {
             if (page.discussion.isOpen) {
-                Composer(replyTo, onCancelReply = { replyTo = null }) { text, done ->
+                Composer(replyTo, onCancelReply = { replyTo = null }, imePadding = !inline) { text, done ->
                     if (myId == null) {
                         done(false)
                         requireLogin {} // shows "Sign in to continue"
@@ -185,6 +193,38 @@ fun DiscussionScreen(id: String) {
                 Text("This discussion is closed.", color = Muted, modifier = Modifier.fillMaxWidth().background(Card).padding(16.dp))
             }
         }
+        if (inline) {
+            composer()
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                if (page.items.isEmpty()) {
+                    Text("No comments yet. Start the conversation.", color = Muted, modifier = Modifier.padding(vertical = 16.dp))
+                }
+                page.items.forEach { c ->
+                    CommentItem(c, isReply = false, actions)
+                    c.replies.forEach { r -> CommentItem(r, isReply = true, actions) }
+                }
+                if (page.nextCursor != null) {
+                    Text("Load more", color = Blue, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = vm::loadMore).padding(8.dp))
+                }
+            }
+            return@StateContent
+        }
+        if (page.items.isEmpty()) {
+            Column(Modifier.weight(1f)) {
+                EmptyState(Icons.AutoMirrored.Filled.Chat, "No comments yet", "Start the conversation.")
+            }
+        } else {
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp)) {
+                items(page.items, key = { it.id }) { c ->
+                    CommentItem(c, isReply = false, actions)
+                    c.replies.forEach { r -> CommentItem(r, isReply = true, actions) }
+                }
+                if (page.nextCursor != null) item {
+                    Text("Load more", color = Blue, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = vm::loadMore).padding(8.dp))
+                }
+            }
+        }
+        composer()
     }
     reporting?.let { commentId ->
         ReportDialog(onDismiss = { reporting = null }) { reason, note ->
@@ -236,10 +276,15 @@ private fun Action(label: String, color: Color, onClick: () -> Unit) {
 
 /** "Add a comment" field with the round blue send button. */
 @Composable
-private fun Composer(replyTo: Comment?, onCancelReply: () -> Unit, onSend: (String, done: (Boolean) -> Unit) -> Unit) {
+private fun Composer(
+    replyTo: Comment?,
+    onCancelReply: () -> Unit,
+    imePadding: Boolean = true,
+    onSend: (String, done: (Boolean) -> Unit) -> Unit,
+) {
     var text by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
-    Column(Modifier.imePadding()) {
+    Column(if (imePadding) Modifier.imePadding() else Modifier) {
         HorizontalDivider(color = Line)
         if (replyTo != null) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {

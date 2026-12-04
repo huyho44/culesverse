@@ -30,7 +30,7 @@ data class CachedNewsEntity(
 )
 
 /**
- * First page of each fixtures tab. [listKey] is the tab (upcoming | live | completed); the key is
+ * First page of each Matches tab. [listKey] is the tab (upcoming | live | completed); the key is
  * (list_key, id) because a match can still sit in an old copy of another tab.
  * @Embedded stores the fields of a small class as columns with a prefix (home_name, score_home...).
  * A null score is stored as NULL columns, never as 0 - 0.

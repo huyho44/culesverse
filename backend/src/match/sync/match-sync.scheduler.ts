@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
 import { ClubSyncService } from './club-sync.service.js';
+import { HeadToHeadSyncService } from './h2h-sync.service.js';
 import {
   MatchSyncService,
   SyncAlreadyRunningError,
@@ -15,6 +16,8 @@ import {
  *   details   1 request per minute while a match is live (~2 h) + a few after it
  *                                               ~ 130 per match day
  *   club       1 run/day x ~6 requests          =   6
+ *   h2h        1 run/day x 1 request per opponent with a new meeting
+ *                                               ~ 1-2 (about 25 on the very first run)
  * Under 200 a day, so a live score is at most one minute old. On the free plan (100/day)
  * the old timings were fixtures every 6 h, details every 15 min, standings once a day.
  * The jobs do nothing unless SYNC_ENABLED=true, so a developer restarting the app in watch mode
@@ -28,6 +31,7 @@ export class MatchSyncScheduler {
   constructor(
     private readonly sync: MatchSyncService,
     private readonly club: ClubSyncService,
+    private readonly h2h: HeadToHeadSyncService,
     private readonly config: ConfigService,
   ) {}
 
@@ -67,6 +71,19 @@ export class MatchSyncScheduler {
   })
   clubInfo() {
     return this.run('club', () => this.club.syncClub());
+  }
+
+  /**
+   * Every day at 04:30 Vietnam time, after the club sync: earlier meetings with this season's
+   * opponents, for the H2H tab (change log D-05). Only opponents with a new meeting cost a request.
+   */
+  @Cron('30 4 * * *', {
+    name: 'sync-h2h',
+    timeZone: 'Asia/Ho_Chi_Minh',
+    waitForCompletion: true,
+  })
+  headToHead() {
+    return this.run('h2h', () => this.h2h.syncHeadToHead());
   }
 
   /** A failed run is logged and retried at the next tick; it never crashes the server. */

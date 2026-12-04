@@ -86,10 +86,15 @@ With `FOOTBALL_API_KEY` set, sign in as admin and call (each costs provider quot
 | `POST /api/v1/admin/sync/standings`         | imports the tables of those competitions             | 1 per competition |
 | `POST /api/v1/admin/sync/matches/{matchId}` | statistics, events and lineups of one match          | 1                 |
 | `POST /api/v1/admin/sync/backfill`          | details of up to 40 finished matches that lack them (under a minute; repeat until `remaining` is 0) | 1 per match |
+| `POST /api/v1/admin/sync/h2h`               | last 10 meetings with each opponent of this season that is due (H2H tab) | 1 per due opponent |
 
 With `SYNC_ENABLED=true` the same jobs run on a schedule: fixtures every hour, live and
 just-finished matches every minute, standings every 3 hours, club information once a day
-(under 200 provider requests a day).
+(04:00) and head-to-head once a day (04:30, only opponents never fetched, with a new meeting,
+or older than 30 days) – under 250 provider requests a day.
+
+The match page reads `GET /api/v1/matches/{id}` (now with `phase`, `liveMinute`, `penalties`
+and `goals`) and `GET /api/v1/matches/{id}/h2h`; the app refreshes a live match every 30 s.
 
 ### Club information (squad, players, transfers)
 
@@ -144,7 +149,7 @@ node prisma/reset-production.ts --confirm=<host of the Neon connection string>
 ```
 
 Then sign in as `admin@culesverse.local` and call `admin/sync/fixtures`, `admin/sync/standings`,
-`admin/sync/club` and `admin/sync/backfill` (repeat until `remaining` is 0). Do not run `prisma/seed.ts` against production:
+`admin/sync/club`, `admin/sync/backfill` (repeat until `remaining` is 0) and `admin/sync/h2h`. Do not run `prisma/seed.ts` against production:
 it adds the fake demo users, matches and posts.
 
 In production Swagger is off (`/api/docs` returns 404) and plain HTTP is redirected to HTTPS by Render.

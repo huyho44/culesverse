@@ -4,6 +4,7 @@ import {
   HistoryCategory,
   UserRole,
   MatchStatus,
+  MatchPhase,
   EventType,
   DiscussionType,
   UgcStatus,
@@ -255,6 +256,9 @@ async function clearSeededMatches() {
   await prisma.discussion.deleteMany({ where: seeded });
   await prisma.poll.deleteMany({ where: seeded });
   // statistics, events, lineups (+ players) and highlights cascade from matches
+  await prisma.headToHead.deleteMany({
+    where: { providerRef: { startsWith: SEED_REF } },
+  });
   await prisma.match.deleteMany({
     where: { providerRef: { startsWith: SEED_REF } },
   });
@@ -286,18 +290,21 @@ async function seedMatches(adminId: string) {
         name: 'LaLiga',
         season: '2026',
         hasStandings: true,
+        logoUrl: 'https://media.api-sports.io/football/leagues/140.png',
       },
       {
         providerRef: `${SEED_REF}c-ucl`,
         name: 'UEFA Champions League',
         season: '2026',
         hasStandings: true,
+        logoUrl: 'https://media.api-sports.io/football/leagues/2.png',
       },
       {
         providerRef: `${SEED_REF}c-copa`,
         name: 'Copa del Rey',
         season: '2026',
         hasStandings: false,
+        logoUrl: 'https://media.api-sports.io/football/leagues/143.png',
       },
     ],
   });
@@ -307,22 +314,23 @@ async function seedMatches(adminId: string) {
 
   const teamRows = await prisma.team.createManyAndReturn({
     data: [
-      ['barcelona', 'FC Barcelona', 'BAR'],
-      ['real-madrid', 'Real Madrid', 'RMA'],
-      ['atletico', 'Atlético Madrid', 'ATM'],
-      ['sevilla', 'Sevilla FC', 'SEV'],
-      ['valencia', 'Valencia CF', 'VAL'],
-      ['villarreal', 'Villarreal CF', 'VIL'],
-      ['girona', 'Girona FC', 'GIR'],
-      ['athletic', 'Athletic Club', 'ATH'],
-      ['real-sociedad', 'Real Sociedad', 'RSO'],
-      ['bayern', 'Bayern München', 'BAY'],
-      ['inter', 'Inter', 'INT'],
-    ].map(([key, name, shortName]) => ({
+      // key, name, short name, API-Football team id (only for the crest image)
+      ['barcelona', 'FC Barcelona', 'BAR', 529],
+      ['real-madrid', 'Real Madrid', 'RMA', 541],
+      ['atletico', 'Atlético Madrid', 'ATM', 530],
+      ['sevilla', 'Sevilla FC', 'SEV', 536],
+      ['valencia', 'Valencia CF', 'VAL', 532],
+      ['villarreal', 'Villarreal CF', 'VIL', 533],
+      ['girona', 'Girona FC', 'GIR', 547],
+      ['athletic', 'Athletic Club', 'ATH', 531],
+      ['real-sociedad', 'Real Sociedad', 'RSO', 548],
+      ['bayern', 'Bayern München', 'BAY', 157],
+      ['inter', 'Inter', 'INT', 505],
+    ].map(([key, name, shortName, crestId]) => ({
       providerRef: `${SEED_REF}t-${key}`,
-      name,
-      shortName,
-      crestUrl: `https://example.com/crests/${key}.png`,
+      name: String(name),
+      shortName: String(shortName),
+      crestUrl: `https://media.api-sports.io/football/teams/${crestId}.png`,
     })),
   });
   const team = Object.fromEntries(
@@ -342,6 +350,9 @@ async function seedMatches(adminId: string) {
     status: MatchStatus;
     score?: [number, number];
     stadium?: string;
+    // D-05 live clock: phase, and minute (+ stoppage time) while live
+    phase?: MatchPhase;
+    elapsed?: number;
   }[] = [
     // completed (newest first in the API)
     {
@@ -351,6 +362,7 @@ async function seedMatches(adminId: string) {
       away: 'real-madrid',
       kickoff: -2 * DAY_MS,
       status: MatchStatus.FINISHED,
+      phase: MatchPhase.FULL_TIME,
       score: [3, 1],
       stadium: 'Spotify Camp Nou',
     },
@@ -361,6 +373,7 @@ async function seedMatches(adminId: string) {
       away: 'barcelona',
       kickoff: -9 * DAY_MS,
       status: MatchStatus.FINISHED,
+      phase: MatchPhase.FULL_TIME,
       score: [0, 2],
       stadium: 'Ramón Sánchez-Pizjuán',
     },
@@ -371,6 +384,7 @@ async function seedMatches(adminId: string) {
       away: 'bayern',
       kickoff: -16 * DAY_MS,
       status: MatchStatus.FINISHED,
+      phase: MatchPhase.FULL_TIME,
       score: [4, 1],
       stadium: 'Spotify Camp Nou',
     },
@@ -381,6 +395,7 @@ async function seedMatches(adminId: string) {
       away: 'barcelona',
       kickoff: -23 * DAY_MS,
       status: MatchStatus.FINISHED,
+      phase: MatchPhase.FULL_TIME,
       score: [1, 1],
     },
     {
@@ -399,6 +414,8 @@ async function seedMatches(adminId: string) {
       away: 'girona',
       kickoff: -50 * 60 * 1000,
       status: MatchStatus.LIVE,
+      phase: MatchPhase.SECOND_HALF,
+      elapsed: 67,
       score: [1, 0],
       stadium: 'Spotify Camp Nou',
     },
@@ -452,6 +469,8 @@ async function seedMatches(adminId: string) {
         homeScore: m.score?.[0] ?? null,
         awayScore: m.score?.[1] ?? null,
         stadium: m.stadium ?? null,
+        phase: m.phase ?? null,
+        elapsed: m.elapsed ?? null,
         lastSyncedAt: new Date(now),
         // Every match has its discussion (FR-17); match details return its id.
         discussion: {
@@ -550,37 +569,62 @@ async function seedMatches(adminId: string) {
       ev('clasico', 'away', 34, EventType.YELLOW_CARD, 'Aurélien Tchouaméni'),
       ev('clasico', 'away', 51, EventType.GOAL, 'Vinícius Júnior'),
       ev('clasico', 'home', 67, EventType.PENALTY_GOAL, 'Raphinha'),
+      // Like the provider: playerName = the player coming off, detail = the one coming on.
       ev(
         'clasico',
         'home',
         72,
         EventType.SUBSTITUTION,
-        'Fermín López',
-        'Replaces Gavi',
+        'Gavi',
+        'On: Fermín López',
       ),
       ev('clasico', 'home', 90, EventType.YELLOW_CARD, 'Ronald Araújo'),
       ev('sevilla', 'away', 23, EventType.GOAL, 'Raphinha'),
       ev('sevilla', 'away', 80, EventType.GOAL, 'Ferran Torres'),
-      ev('girona-live', 'home', 31, EventType.GOAL, 'Lamine Yamal'),
+      ev(
+        'girona-live',
+        'home',
+        31,
+        EventType.GOAL,
+        'Lamine Yamal',
+        'Assist: Pedri',
+      ),
+      ev('girona-live', 'away', 44, EventType.YELLOW_CARD, 'Daley Blind'),
+      ev(
+        'girona-live',
+        'away',
+        58,
+        EventType.SUBSTITUTION,
+        'Cristhian Stuani',
+        'On: Bryan Gil',
+      ),
     ],
   });
 
   // Lineups: only the Clásico has them; other matches return "available": false.
-  const players = (
-    starters: [string, number, string][],
-    subs: [string, number, string][],
-  ) => [
-    ...starters.map(([playerName, shirtNumber, position]) => ({
+  // Starters: name, number, position, place "row:column" (D-05), API-Football player id for
+  // the photo (null = no photo: the app shows initials). Substitutes have no place.
+  type Starter = [string, number, string, string, number | null];
+  type Sub = [string, number, string, number | null];
+  const photo = (id: number | null) =>
+    id ? `https://media.api-sports.io/football/players/${id}.png` : null;
+  const players = (starters: Starter[], subs: Sub[]) => [
+    ...starters.map(([playerName, shirtNumber, position, grid, id]) => ({
       playerName,
       shirtNumber,
       position,
       isStarter: true,
+      grid,
+      playerRef: id ? String(id) : null,
+      photoUrl: photo(id),
     })),
-    ...subs.map(([playerName, shirtNumber, position]) => ({
+    ...subs.map(([playerName, shirtNumber, position, id]) => ({
       playerName,
       shirtNumber,
       position,
       isStarter: false,
+      playerRef: id ? String(id) : null,
+      photoUrl: photo(id),
     })),
   ];
   await prisma.lineup.create({
@@ -591,22 +635,22 @@ async function seedMatches(adminId: string) {
       players: {
         create: players(
           [
-            ['Robert Lewandowski', 9, 'F'],
-            ['Joan García', 13, 'G'],
-            ['Jules Koundé', 23, 'D'],
-            ['Ronald Araújo', 4, 'D'],
-            ['Pau Cubarsí', 2, 'D'],
-            ['Alejandro Balde', 3, 'D'],
-            ['Pedri', 8, 'M'],
-            ['Frenkie de Jong', 21, 'M'],
-            ['Gavi', 6, 'M'],
-            ['Lamine Yamal', 10, 'F'],
-            ['Raphinha', 11, 'F'],
+            ['Robert Lewandowski', 9, 'F', '4:2', 521],
+            ['Joan García', 13, 'G', '1:1', 182718],
+            ['Jules Koundé', 23, 'D', '2:4', 1257],
+            ['Ronald Araújo', 4, 'D', '2:3', null],
+            ['Pau Cubarsí', 2, 'D', '2:2', 396623],
+            ['Alejandro Balde', 3, 'D', '2:1', 161928],
+            ['Pedri', 8, 'M', '3:1', 133609],
+            ['Frenkie de Jong', 21, 'M', '3:2', null],
+            ['Gavi', 6, 'M', '3:3', 296667],
+            ['Lamine Yamal', 10, 'F', '4:3', 386828],
+            ['Raphinha', 11, 'F', '4:1', 1496],
           ],
           [
-            ['Fermín López', 16, 'M'],
-            ['Ferran Torres', 7, 'F'],
-            ['Wojciech Szczęsny', 25, 'G'],
+            ['Fermín López', 16, 'M', null],
+            ['Ferran Torres', 7, 'F', null],
+            ['Wojciech Szczęsny', 25, 'G', 851],
           ],
         ),
       },
@@ -616,29 +660,151 @@ async function seedMatches(adminId: string) {
     data: {
       matchId: match.clasico.id,
       teamId: match.clasico.awayTeamId,
-      formation: null, // formation not supplied -> null
+      formation: '4-3-3',
       players: {
         create: players(
           [
-            ['Thibaut Courtois', 1, 'G'],
-            ['Dani Carvajal', 2, 'D'],
-            ['Éder Militão', 3, 'D'],
-            ['Antonio Rüdiger', 22, 'D'],
-            ['Ferland Mendy', 23, 'D'],
-            ['Aurélien Tchouaméni', 14, 'M'],
-            ['Federico Valverde', 8, 'M'],
-            ['Jude Bellingham', 5, 'M'],
-            ['Rodrygo', 11, 'F'],
-            ['Kylian Mbappé', 9, 'F'],
-            ['Vinícius Júnior', 7, 'F'],
+            // no player ids: the pitch shows initials instead of photos
+            ['Thibaut Courtois', 1, 'G', '1:1', null],
+            ['Dani Carvajal', 2, 'D', '2:4', null],
+            ['Éder Militão', 3, 'D', '2:3', null],
+            ['Antonio Rüdiger', 22, 'D', '2:2', null],
+            ['Ferland Mendy', 23, 'D', '2:1', null],
+            ['Aurélien Tchouaméni', 14, 'M', '3:2', null],
+            ['Federico Valverde', 8, 'M', '3:3', null],
+            ['Jude Bellingham', 5, 'M', '3:1', null],
+            ['Rodrygo', 11, 'F', '4:3', null],
+            ['Kylian Mbappé', 9, 'F', '4:2', null],
+            ['Vinícius Júnior', 7, 'F', '4:1', null],
           ],
           [
-            ['Luka Modrić', 10, 'M'],
-            ['Brahim Díaz', 21, 'F'],
+            ['Luka Modrić', 10, 'M', null],
+            ['Brahim Díaz', 21, 'F', null],
           ],
         ),
       },
     },
+  });
+
+  // Earlier meetings for the H2H tab (D-05). The sync job fills these from the provider;
+  // here: Real Madrid (before the Clásico, one Copa tie decided on penalties), Girona, Villarreal.
+  // Inter has none, so its match shows the "no earlier meetings" state.
+  const meeting = (
+    key: string,
+    [home, homeScore]: [string, number],
+    [away, awayScore]: [string, number],
+    competitionName: string,
+    leagueId: number, // API-Football league id, only for the logo
+    season: number,
+    daysAgo: number,
+    penalties?: [number, number],
+  ) => ({
+    providerRef: `${SEED_REF}h2h-${key}`,
+    homeTeamId: team[home],
+    awayTeamId: team[away],
+    homeScore,
+    awayScore,
+    competitionName,
+    competitionLogoUrl: `https://media.api-sports.io/football/leagues/${leagueId}.png`,
+    season: String(season),
+    kickoffAt: new Date(now - daysAgo * DAY_MS),
+    homePenalties: penalties?.[0] ?? null,
+    awayPenalties: penalties?.[1] ?? null,
+  });
+  await prisma.headToHead.createMany({
+    data: [
+      meeting(
+        'rma-1',
+        ['real-madrid', 2],
+        ['barcelona', 1],
+        'LaLiga',
+        140,
+        2025,
+        220,
+      ),
+      meeting(
+        'rma-2',
+        ['barcelona', 2],
+        ['real-madrid', 2],
+        'Copa del Rey',
+        143,
+        2025,
+        250,
+        [4, 3],
+      ),
+      meeting(
+        'rma-3',
+        ['real-madrid', 2],
+        ['barcelona', 5],
+        'Supercopa de España',
+        556,
+        2025,
+        330,
+      ),
+      meeting(
+        'rma-4',
+        ['barcelona', 4],
+        ['real-madrid', 0],
+        'LaLiga',
+        140,
+        2025,
+        400,
+      ),
+      meeting(
+        'rma-5',
+        ['real-madrid', 1],
+        ['barcelona', 1],
+        'LaLiga',
+        140,
+        2024,
+        580,
+      ),
+      meeting(
+        'gir-1',
+        ['girona', 2],
+        ['barcelona', 4],
+        'LaLiga',
+        140,
+        2025,
+        120,
+      ),
+      meeting(
+        'gir-2',
+        ['barcelona', 1],
+        ['girona', 1],
+        'LaLiga',
+        140,
+        2025,
+        300,
+      ),
+      meeting(
+        'gir-3',
+        ['barcelona', 2],
+        ['girona', 3],
+        'LaLiga',
+        140,
+        2024,
+        480,
+      ),
+      meeting(
+        'vil-1',
+        ['barcelona', 3],
+        ['villarreal', 1],
+        'LaLiga',
+        140,
+        2025,
+        160,
+      ),
+      meeting(
+        'vil-2',
+        ['villarreal', 0],
+        ['barcelona', 2],
+        'LaLiga',
+        140,
+        2025,
+        350,
+      ),
+    ],
   });
 
   // Highlights (FR-07): two published for the Clásico, one draft that must stay hidden.

@@ -1,5 +1,6 @@
 import {
   EventType,
+  MatchPhase,
   MatchStatus,
   PlayerPosition,
   TransferDirection,
@@ -26,6 +27,7 @@ export interface ProviderCompetition {
   ref: string;
   name: string;
   season: string;
+  logoUrl: string | null;
 }
 
 export interface ProviderFixture {
@@ -38,6 +40,14 @@ export interface ProviderFixture {
   homeScore: number | null;
   awayScore: number | null;
   stadium: string | null;
+  /** Live clock (change log D-05): null before kick-off or when not supplied. */
+  phase: MatchPhase | null;
+  /** Minutes played, and stoppage-time minutes on top ("45+2" = 45 and 2). */
+  elapsed: number | null;
+  elapsedExtra: number | null;
+  /** Shoot-out score; null unless the match went to penalties. */
+  homePenalties: number | null;
+  awayPenalties: number | null;
 }
 
 export interface ProviderStatistic {
@@ -64,6 +74,10 @@ export interface ProviderLineup {
     shirtNumber: number | null;
     position: string | null;
     isStarter: boolean;
+    /** The provider's player id, a photo, and a starter's place as "row:column" (D-05). */
+    playerRef: string | null;
+    photoUrl: string | null;
+    grid: string | null;
   }[];
 }
 
@@ -190,6 +204,15 @@ export interface FootballProvider {
   ): Promise<ProviderPlayerSeason[]>;
   /** All known transfers in and out of the team. */
   getTransfers(teamRef: string): Promise<ProviderTransfer[]>;
+  /**
+   * The last [last] finished meetings of two teams, any season and competition (H2H tab,
+   * change log D-05). Matches not played to the end are left out.
+   */
+  getHeadToHead(
+    teamRef: string,
+    otherTeamRef: string,
+    last: number,
+  ): Promise<ProviderFixture[]>;
 }
 
 /** The provider could not be reached or refused the request (quota, plan, bad key...). */

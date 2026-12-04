@@ -12,7 +12,8 @@ import androidx.room.RoomDatabase
  */
 @Database(
     entities = [CachedNewsEntity::class, CachedMatchEntity::class, CachedVenueEntity::class, SyncStateEntity::class],
-    version = 1,
+    // 2: competition logo in cached_matches (change log M-07)
+    version = 2,
     exportSchema = false,
 )
 abstract class CacheDatabase : RoomDatabase() {

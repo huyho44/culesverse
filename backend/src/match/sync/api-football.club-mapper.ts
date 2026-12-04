@@ -1,5 +1,5 @@
 import { PlayerPosition, TransferDirection } from '@prisma/client';
-import { competitionRef } from './api-football.mapper.js';
+import { competitionRef, playerPhotoUrl } from './api-football.mapper.js';
 import type {
   ProviderClubProfile,
   ProviderCoach,
@@ -236,10 +236,6 @@ export function cleanTransferType(
   if (t === '€ Free') return 'Free';
   const trailingEuro = /^(\S+)\s*€$/.exec(t);
   return trailingEuro ? `€ ${trailingEuro[1]}` : t;
-}
-
-export function playerPhotoUrl(playerId: number | string): string {
-  return `https://media.api-sports.io/football/players/${playerId}.png`;
 }
 
 /** The provider often lists the same move twice, a day or two apart. */

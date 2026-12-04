@@ -80,7 +80,7 @@ ui/
   theme/Theme.kt       colour tokens from Figma
   common/              UiState + ViewModel helpers, shared components, date formatting
   news/
-  fixtures/
+  matches/             Matches tab, match page (7 tabs), lineup pitch, standings
   venues/  
   community/  
   profile/     
@@ -94,7 +94,7 @@ ViewModels receive the repository interfaces they need through their constructor
 
 ## Offline and slow network (NFR-02, NFR-03)
 
-News, each Fixtures tab and Venues are **cache-first**: the screen shows the copy saved by the last
+News, each Matches tab and Venues are **cache-first**: the screen shows the copy saved by the last
 successful refresh at once (Room tables `cached_news`, `cached_matches`, `cached_venues`), then asks the
 server. A successful answer replaces the copy and stamps `sync_state.last_success_at`; a failed one only
 stamps `last_attempt_at`. Every request gives up after 8 seconds (`REQUEST_TIMEOUT_S` in `ApiClient.kt`).

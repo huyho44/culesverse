@@ -8,6 +8,7 @@ import { ParseIdPipe } from '../../common/validation/parse-id.pipe.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ClubSyncService } from './club-sync.service.js';
 import { ProviderError } from './football-provider.js';
+import { HeadToHeadSyncService } from './h2h-sync.service.js';
 import {
   MatchSyncService,
   SyncAlreadyRunningError,
@@ -26,6 +27,7 @@ export class AdminSyncController {
   constructor(
     private readonly sync: MatchSyncService,
     private readonly club: ClubSyncService,
+    private readonly h2h: HeadToHeadSyncService,
     private readonly prisma: PrismaService,
   ) {}
 
@@ -68,6 +70,16 @@ export class AdminSyncController {
   @HttpCode(HttpStatus.OK)
   clubInfo() {
     return this.guard(() => this.club.syncClub());
+  }
+
+  /**
+   * POST /api/v1/admin/sync/h2h -> { opponents, due, synced, stoppedBy }
+   * Earlier meetings with this season's opponents (1 request per due opponent, change log A-12).
+   */
+  @Post('h2h')
+  @HttpCode(HttpStatus.OK)
+  headToHead() {
+    return this.guard(() => this.h2h.syncHeadToHead());
   }
 
   /** POST /api/v1/admin/sync/matches/:matchId -> statistics, events, lineups of one match (1 request) */

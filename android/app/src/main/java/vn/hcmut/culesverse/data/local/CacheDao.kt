@@ -33,7 +33,7 @@ abstract class CacheDao {
         upsertSyncState(SyncStateEntity(KEY_NEWS, lastSuccessAt = now, lastAttemptAt = now))
     }
 
-    // ---------- matches (one list per fixtures tab) ----------
+    // ---------- matches (one list per Matches tab) ----------
 
     @Query("SELECT * FROM cached_matches WHERE list_key = :listKey ORDER BY position")
     abstract suspend fun matches(listKey: String): List<CachedMatchEntity>

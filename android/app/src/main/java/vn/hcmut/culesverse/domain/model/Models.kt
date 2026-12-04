@@ -244,7 +244,7 @@ data class QuizQuestionResult(
 data class Team(val id: String, val name: String, val crestUrl: String? = null, val shortName: String? = null)
 
 @Serializable
-data class CompetitionRef(val id: String, val name: String, val season: Int? = null)
+data class CompetitionRef(val id: String, val name: String, val season: Int? = null, val logoUrl: String? = null)
 
 @Serializable
 data class Score(val home: Int, val away: Int)
@@ -259,12 +259,29 @@ data class MatchSummary(
     val status: String, // SCHEDULED | LIVE | FINISHED | POSTPONED | CANCELLED
     val score: Score? = null,
     val lastSyncedAt: String? = null,
+    // D-05 live clock: HALF_TIME, FULL_TIME, AFTER_PENALTIES... (null before kick-off),
+    // the minute while live, and the shoot-out score of a match decided on penalties
+    val phase: String? = null,
+    val liveMinute: LiveMinute? = null,
+    val penalties: Score? = null,
     // detail only (GET /matches/{id})
     val stadium: String? = null,
+    val goals: MatchGoals? = null,
     val discussionId: String? = null,
     val highlightCount: Int = 0,
     val watchPartyCount: Int = 0,
 )
+
+/** "67'" = elapsed 67; "45+2'" = elapsed 45, extra 2 (stoppage time). */
+@Serializable
+data class LiveMinute(val elapsed: Int, val extra: Int? = null)
+
+/** A scorer in the match header: GOAL, PENALTY_GOAL or OWN_GOAL (listed under the team it counts for). */
+@Serializable
+data class GoalLine(val playerName: String? = null, val minute: Int, val extraMinute: Int? = null, val type: String)
+
+@Serializable
+data class MatchGoals(val home: List<GoalLine> = emptyList(), val away: List<GoalLine> = emptyList())
 
 @Serializable
 data class StatLine(val type: String, val home: Double? = null, val away: Double? = null)
@@ -288,7 +305,14 @@ data class MatchEvent(
 data class MatchEvents(val matchId: String, val available: Boolean, val events: List<MatchEvent> = emptyList())
 
 @Serializable
-data class LineupPlayer(val playerName: String, val shirtNumber: Int? = null, val position: String? = null)
+data class LineupPlayer(
+    val playerName: String,
+    val shirtNumber: Int? = null,
+    val position: String? = null,
+    val photoUrl: String? = null,
+    /** A starter's place on the pitch, "row:column" (row 1 = goalkeeper, column 1 = the team's left); null for substitutes. */
+    val grid: String? = null,
+)
 
 @Serializable
 data class Lineup(
@@ -335,6 +359,34 @@ data class Standings(
     val available: Boolean,
     val updatedAt: String? = null,
     val rows: List<StandingRow> = emptyList(),
+)
+
+/** H2H tab (change log D-05): earlier meetings of the two clubs. */
+@Serializable
+data class HeadToHead(
+    val matchId: String,
+    val available: Boolean,
+    val summary: H2hSummary = H2hSummary(),
+    val meetings: List<Meeting> = emptyList(),
+)
+
+/** Seen from this match's home team: its wins, the draws, the away team's wins. */
+@Serializable
+data class H2hSummary(val played: Int = 0, val homeWins: Int = 0, val draws: Int = 0, val awayWins: Int = 0)
+
+@Serializable
+data class MeetingCompetition(val name: String, val logoUrl: String? = null)
+
+@Serializable
+data class Meeting(
+    val id: String,
+    val kickoffAt: String,
+    val competition: MeetingCompetition,
+    val season: String? = null,
+    val homeTeam: Team,
+    val awayTeam: Team,
+    val score: Score,
+    val penalties: Score? = null,
 )
 
 // ---------- Venue ----------

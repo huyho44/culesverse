@@ -1,6 +1,7 @@
 package vn.hcmut.culesverse.domain.repository
 
 import vn.hcmut.culesverse.domain.model.Cached
+import vn.hcmut.culesverse.domain.model.HeadToHead
 import vn.hcmut.culesverse.domain.model.Highlight
 import vn.hcmut.culesverse.domain.model.MatchEvents
 import vn.hcmut.culesverse.domain.model.MatchLineups
@@ -9,7 +10,7 @@ import vn.hcmut.culesverse.domain.model.MatchSummary
 import vn.hcmut.culesverse.domain.model.Page
 import vn.hcmut.culesverse.domain.model.Standings
 
-/** FR-04..09: fixtures, match details, statistics, timeline, lineups, highlights, standings. */
+/** FR-04..09 (+ D-05 H2H): fixtures, match details, statistics, timeline, lineups, highlights, standings. */
 interface MatchRepository {
     /**
      * [status]: upcoming | live | completed (contract C-02).
@@ -31,6 +32,9 @@ interface MatchRepository {
     suspend fun highlights(matchId: String): Result<List<Highlight>>
 
     suspend fun standings(competitionId: String): Result<Standings>
+
+    /** Earlier meetings of the two clubs (change log D-05). */
+    suspend fun headToHead(matchId: String): Result<HeadToHead>
 
     companion object {
         const val PAGE_SIZE = 20

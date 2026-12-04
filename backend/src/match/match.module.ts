@@ -10,12 +10,14 @@ import { AdminSyncController } from './sync/admin-sync.controller.js';
 import { ApiFootballProvider } from './sync/api-football.provider.js';
 import { ClubSyncService } from './sync/club-sync.service.js';
 import { FOOTBALL_PROVIDER } from './sync/football-provider.js';
+import { HeadToHeadSyncService } from './sync/h2h-sync.service.js';
 import { MatchSyncScheduler } from './sync/match-sync.scheduler.js';
 import { MatchSyncService } from './sync/match-sync.service.js';
 
 /**
  * Match module: fixtures, match centre sections, standings, highlight administration,
- * the match sync job (Phase 7) and the club information sync (club-sync.service.ts).
+ * the match sync job (Phase 7), the club information sync (club-sync.service.ts) and the
+ * head-to-head sync (h2h-sync.service.ts).
  */
 @Module({
   controllers: [
@@ -32,6 +34,7 @@ import { MatchSyncService } from './sync/match-sync.service.js';
     MatchSyncService,
     MatchSyncScheduler,
     ClubSyncService,
+    HeadToHeadSyncService,
     // The only line to change to use another data provider (e.g. football-data.org):
     { provide: FOOTBALL_PROVIDER, useClass: ApiFootballProvider },
   ],

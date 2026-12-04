@@ -18,6 +18,7 @@ import {
   RawStandingRow,
   toEvents,
   toFixture,
+  toHeadToHead,
   toLineups,
   toStandings,
   toStatistics,
@@ -137,6 +138,19 @@ export class ApiFootballProvider implements FootballProvider {
       team: teamRef,
     });
     return toTransfers(rows, Number(teamRef));
+  }
+
+  /** 1 request: GET /fixtures/headtohead?h2h=529-530&last=10 (any season, newest first) */
+  async getHeadToHead(
+    teamRef: string,
+    otherTeamRef: string,
+    last: number,
+  ): Promise<ProviderFixture[]> {
+    const rows = await this.get<RawFixture>('/fixtures/headtohead', {
+      h2h: `${teamRef}-${otherTeamRef}`,
+      last: String(last),
+    });
+    return toHeadToHead(rows);
   }
 
   private async get<T>(
