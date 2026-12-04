@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
+import { ClubSyncService } from './club-sync.service.js';
 import {
   MatchSyncService,
   SyncAlreadyRunningError,
@@ -13,6 +14,7 @@ import {
  *   standings  8 runs/day x ~3 competitions      = ~24
  *   details   1 request per minute while a match is live (~2 h) + a few after it
  *                                               ~ 130 per match day
+ *   club       1 run/day x ~6 requests          =   6
  * Under 200 a day, so a live score is at most one minute old. On the free plan (100/day)
  * the old timings were fixtures every 6 h, details every 15 min, standings once a day.
  * The jobs do nothing unless SYNC_ENABLED=true, so a developer restarting the app in watch mode
@@ -25,6 +27,7 @@ export class MatchSyncScheduler {
 
   constructor(
     private readonly sync: MatchSyncService,
+    private readonly club: ClubSyncService,
     private readonly config: ConfigService,
   ) {}
 
@@ -51,6 +54,19 @@ export class MatchSyncScheduler {
   })
   standings() {
     return this.run('standings', () => this.sync.syncStandings());
+  }
+
+  /**
+   * Every day at 04:00 Vietnam time (night in Europe, after the evening matches): club
+   * profile, coach, squad, players' season numbers and transfers (change log D-04).
+   */
+  @Cron('0 4 * * *', {
+    name: 'sync-club',
+    timeZone: 'Asia/Ho_Chi_Minh',
+    waitForCompletion: true,
+  })
+  clubInfo() {
+    return this.run('club', () => this.club.syncClub());
   }
 
   /** A failed run is logged and retried at the next tick; it never crashes the server. */

@@ -33,6 +33,15 @@ describe('Administration (e2e)', () => {
     expect(await f.db.newsItem.count()).toBe(0);
   });
 
+  it('A-11: only an administrator can run the club sync; a provider problem is 503 and writes nothing', async () => {
+    const member = await f.user();
+    await api(app, member.token).post('/admin/sync/club').expect(403);
+    // The e2e config has no FOOTBALL_API_KEY, so the provider refuses before any call.
+    const res = await as().post('/admin/sync/club').expect(503);
+    expect(res.body.error.code).toBe('SERVICE_UNAVAILABLE');
+    expect(await f.db.player.count()).toBe(0);
+  });
+
   describe('FR-25 news, history, highlights', () => {
     it('AC: an item needs a title and source; it is public only once published; withdrawing removes it', async () => {
       await as().post('/admin/news').send({ title: 'No source' }).expect(400);

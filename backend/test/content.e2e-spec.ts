@@ -1,8 +1,14 @@
-import { HistoryCategory, PublishStatus, UserRole } from '@prisma/client';
+import {
+  HistoryCategory,
+  PlayerPosition,
+  PublishStatus,
+  TransferDirection,
+  UserRole,
+} from '@prisma/client';
 import { api, createTestApp, resetDatabase, TestApp } from './support/app.js';
 import { Factory, hoursFromNow } from './support/factory.js';
 
-/** FR-01 news, FR-02 history, FR-03 club, FR-22 daily story and quiz. */
+/** FR-01 news, FR-02 history, FR-03 club (+ squad, players, transfers: A-11), FR-22 daily story and quiz. */
 describe('Content (e2e)', () => {
   let app: TestApp;
   let f: Factory;
@@ -139,6 +145,145 @@ describe('Content (e2e)', () => {
         name: 'FC Barcelona',
         foundedYear: 1899,
       });
+    });
+  });
+
+  describe('Club information: squad, players, transfers (change log A-11)', () => {
+    let pedriId: string;
+    const SEASON = 2026; // FOOTBALL_SEASON default
+
+    beforeAll(async () => {
+      const synced = { syncedAt: new Date() };
+      const stat = (
+        competitionRef: string,
+        n: { appearances: number; goals: number | null; rating?: number },
+      ) => ({
+        season: SEASON,
+        competitionRef,
+        competitionName:
+          competitionRef === '140:2026' ? 'La Liga' : 'UEFA Champions League',
+        ...n,
+      });
+      const pedri = await f.db.player.create({
+        data: {
+          providerRef: '1',
+          name: 'Pedri',
+          shirtNumber: 8,
+          position: PlayerPosition.MIDFIELDER,
+          birthDate: new Date('2002-11-25'),
+          inSquad: true,
+          ...synced,
+          stats: {
+            create: [
+              stat('140:2026', { appearances: 12, goals: 3, rating: 7.5 }),
+              stat('2:2026', { appearances: 4, goals: null, rating: 6.5 }),
+            ],
+          },
+        },
+      });
+      pedriId = pedri.id;
+      await f.db.player.create({
+        data: {
+          providerRef: '2',
+          name: 'Joan García',
+          shirtNumber: 1,
+          position: PlayerPosition.GOALKEEPER,
+          inSquad: true,
+          ...synced,
+        },
+      });
+      // Left in the summer window after scoring: not in the squad, still a season leader.
+      await f.db.player.create({
+        data: {
+          providerRef: '3',
+          name: 'Gone',
+          position: PlayerPosition.ATTACKER,
+          inSquad: false,
+          ...synced,
+          stats: { create: [stat('140:2026', { appearances: 5, goals: 7 })] },
+        },
+      });
+      await f.db.transfer.createMany({
+        data: [1, 2, 3].map((n) => ({
+          providerKey: `t${n}`,
+          playerRef: String(n),
+          playerName: `Player ${n}`,
+          date: new Date(`2026-0${n}-01`),
+          type: n === 2 ? null : 'Loan',
+          direction: n === 3 ? TransferDirection.OUT : TransferDirection.IN,
+          otherTeamName: `Team ${n}`,
+        })),
+      });
+    });
+
+    it('lists the squad by position with season totals, position counts and leaders', async () => {
+      const res = await api(app).get('/club/squad').expect(200);
+      expect(res.body.season).toBe(SEASON);
+      expect(res.body.players.map((p: { name: string }) => p.name)).toEqual([
+        'Joan García', // goalkeepers first
+        'Pedri',
+      ]);
+      expect(res.body.players[1]).toMatchObject({
+        appearances: 16,
+        goals: 3, // the missing UCL value is not counted as 0, the total stays 3
+        rating: 7.25,
+      });
+      expect(res.body.players[0]).toMatchObject({
+        appearances: null,
+        goals: null,
+      });
+      expect(res.body.positions).toEqual([
+        { position: 'GOALKEEPER', count: 1 },
+        { position: 'DEFENDER', count: 0 },
+        { position: 'MIDFIELDER', count: 1 },
+        { position: 'ATTACKER', count: 0 },
+      ]);
+      expect(
+        res.body.leaders.goals.map((l: { name: string }) => l.name),
+      ).toEqual(['Gone', 'Pedri']);
+    });
+
+    it('shows a player with one row per competition; an unknown id is 404', async () => {
+      const res = await api(app).get(`/club/players/${pedriId}`).expect(200);
+      expect(res.body).toMatchObject({
+        name: 'Pedri',
+        birthDate: '2002-11-25',
+        totals: { appearances: 16, goals: 3 },
+      });
+      expect(res.body.competitions).toEqual([
+        expect.objectContaining({ competitionName: 'La Liga', rating: 7.5 }),
+        expect.objectContaining({
+          competitionName: 'UEFA Champions League',
+          goals: null,
+        }),
+      ]);
+      await api(app)
+        .get('/club/players/00000000-0000-4000-8000-000000000000')
+        .expect(404);
+    });
+
+    it('lists transfers newest first, by direction, page by page', async () => {
+      const first = await api(app).get('/club/transfers?limit=2').expect(200);
+      expect(first.body.items.map((t: { date: string }) => t.date)).toEqual([
+        '2026-03-01',
+        '2026-02-01',
+      ]);
+      expect(first.body.items[1].type).toBeNull();
+      const second = await api(app)
+        .get(`/club/transfers?limit=2&cursor=${first.body.nextCursor}`)
+        .expect(200);
+      expect(second.body).toMatchObject({
+        items: [expect.objectContaining({ date: '2026-01-01' })],
+        nextCursor: null,
+      });
+
+      const out = await api(app)
+        .get('/club/transfers?direction=OUT')
+        .expect(200);
+      expect(out.body.items).toEqual([
+        expect.objectContaining({ playerName: 'Player 3', direction: 'OUT' }),
+      ]);
+      await api(app).get('/club/transfers?direction=SIDEWAYS').expect(400);
     });
   });
 

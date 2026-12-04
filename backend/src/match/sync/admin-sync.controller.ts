@@ -6,6 +6,7 @@ import { AppException } from '../../common/errors/app.exception.js';
 import { ErrorCode } from '../../common/errors/error-codes.js';
 import { ParseIdPipe } from '../../common/validation/parse-id.pipe.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { ClubSyncService } from './club-sync.service.js';
 import { ProviderError } from './football-provider.js';
 import {
   MatchSyncService,
@@ -24,6 +25,7 @@ import {
 export class AdminSyncController {
   constructor(
     private readonly sync: MatchSyncService,
+    private readonly club: ClubSyncService,
     private readonly prisma: PrismaService,
   ) {}
 
@@ -56,6 +58,16 @@ export class AdminSyncController {
   @HttpCode(HttpStatus.OK)
   standings() {
     return this.guard(() => this.sync.syncStandings());
+  }
+
+  /**
+   * POST /api/v1/admin/sync/club -> { coach, players, inSquad, statRows, newTransfers }
+   * Club profile, coach, squad, players' numbers and transfers (about 6 requests, change log A-11).
+   */
+  @Post('club')
+  @HttpCode(HttpStatus.OK)
+  clubInfo() {
+    return this.guard(() => this.club.syncClub());
   }
 
   /** POST /api/v1/admin/sync/matches/:matchId -> statistics, events, lineups of one match (1 request) */

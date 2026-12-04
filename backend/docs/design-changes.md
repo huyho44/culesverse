@@ -11,8 +11,9 @@ with the reason. Items marked **[spec gap]** fill in behaviour the report left o
 | D-01 | New column `matches.details_synced_at timestamptz NULL` (migration `20261201091119_match_details_synced_at`) | The sync job must know whether a match's statistics/events/lineups were fetched after the final whistle, so it fetches each finished match once more and then stops (no request is spent on data that can no longer change). |
 | D-02 | New column `quiz_questions.explanation varchar(500) NULL` (migration `20261201092553_quiz_question_explanation`) | FR-22 returns "any supplied explanations" with the score; the A01 schema had no place to store them. |
 | D-03 | Competition `provider_ref` is `"<league id>:<season>"` | One row per competition per season, so standings of different seasons never mix. |
+| D-04 | Club information (migration `20261204165950_club_info`): new nullable `club_profile` columns (`logo_url`, `stadium_city`, `stadium_capacity`, `stadium_image_url`, `coach_name`, `coach_photo_url`, `coach_nationality`, `coach_birth_date`, `coach_since`, `club_synced_at`); new tables `players` (unique `provider_ref`, `in_squad`), `player_season_stats` (unique `player_id, season, competition_ref`; every number nullable) and `transfers` (unique `provider_key`, `direction` IN/OUT, `other_team_name` nullable); enums `player_position`, `transfer_direction` | Team decision 2026-12-04: "Club History" becomes "Club information" (profile, coach, squad, players, transfers) with charts. The data comes from API-Football once a day and is stored, so the app only reads our database (NFR-05) and works within the 8 s limit. A missing provider value stays NULL (FR-06). |
 
-`docs/schema.sql` and report Section 5.1.2 should be updated with D-01 and D-02.
+`docs/schema.sql` and report Section 5.1.2 should be updated with D-01, D-02 and D-04.
 
 ## 2. API additions (not in the endpoint catalog, Table 5.2.2)
 
@@ -28,6 +29,7 @@ with the reason. Items marked **[spec gap]** fill in behaviour the report left o
 | A-08 | C-09 response → `alsoResolvedReportIds` | Shows which other pending reports on the same target the decision resolved (additive field). |
 | A-09 | `GET /polls` items → `resultsVisible` | Makes explicit why `voteCount`/`totalVotes` are null before voting (FR-21). |
 | A-10 | `POST /admin/news-import` and a 30-minute news import job | FR-01 asks for *sourced* club news. Headlines, a short summary, an image link and the link to the original are read from four feeds (club news sitemap, The Guardian, Sports Mole, Ara) so the feed looks like other sports apps; the full article stays on the publisher's site. Administrators only. |
+| A-11 | `GET /club` → `logoUrl`, `stadiumCity`, `stadiumCapacity`, `stadiumImageUrl`, `coach`, `syncedAt`; new `GET /club/squad`, `GET /club/players/{id}`, `GET /club/transfers?direction=IN\|OUT`; `POST /admin/sync/club` and a daily club sync job (04:00 Vietnam time) | Club information tab (D-04). `/club/squad` returns in one response everything the overview draws: the squad in position order with season totals, players per position and the top 5 per metric (goals, assists, appearances, minutes, rating). Public, like `/club`. The admin trigger runs the sync now (about 6 provider requests); provider problems return 503, a running sync 409. |
 
 ## 3. Behaviour decisions
 
@@ -36,6 +38,9 @@ with the reason. Items marked **[spec gap]** fill in behaviour the report left o
 - **[spec gap]** "Today's story" is the newest published story whose `publishDate` ≤ today in **Vietnam time (UTC+7)**; future stories stay hidden until their day.
 - News with a null `publisher` or `publishedAt` (allowed by 5.1.2) are still listed, after the dated ones (NFR-04 "unavailable" state).
 - Imported news is **published at once** by default, like other sports apps (team decision 2026-12-04); an administrator can withdraw any item (FR-25). `NEWS_AUTO_PUBLISH=false` saves it as `DRAFT` instead. It keeps the source's own `publishedAt`. An article whose `source_url` is already stored (any status) is never imported again, so a withdrawn item does not come back. The club's sitemap has no picture or summary, so they are read from the article's Open Graph (link-preview) tags.
+
+- Club information (A-11): the season shown is `FOOTBALL_SEASON`. A player's season totals add up the competitions that supplied a number (a total is null when none did); the season rating is the competitions' ratings weighted by appearances. Rating leaders need at least 5 appearances. Former players who played this season still count for the leaders but are not listed in the squad (`in_squad = false`).
+- Club sync: everything is fetched before anything is written, so a provider failure keeps yesterday's data. The profile keeps the name, founding year and stadium name already stored (seed/admin) and only adds the provider's extra facts. The head coach is the coach whose open spell at the club started last. Provider ratings outside 1–10 (e.g. "0") are stored as null. Transfers are only inserted, never changed; a move repeated by the provider within 7 days (same player, direction and club) is stored once, with the earliest date.
 
 ### Match
 - **[spec gap]** Tabs: `POSTPONED` is listed under *upcoming*, `CANCELLED` under *completed* (with a null score).
@@ -93,3 +98,4 @@ with the reason. Items marked **[spec gap]** fill in behaviour the report left o
 | M-03 | `sync_state.last_success_at` / `last_attempt_at` are epoch milliseconds (SQLite INTEGER) | SQLite has no timestamp type; the values are only compared and shown as "x min ago". |
 | M-04 | `cached_matches` key is (`list_key`, `id`) with `list_key` = upcoming / live / completed | One saved first page per Fixtures tab; a match that moved to another tab can still be in the older copy of its previous tab. |
 | M-05 | One 8-second OkHttp `callTimeout` for every request (NFR-03), reported as error code `TIMEOUT` | Covers connect, token refresh and reading the body together, so no screen waits longer than 8 s before offering Retry. |
+| M-06 | The News tab's "Club History" tab is now **"Club"**: sections Overview (stadium, crest, coach card, squad-by-position bar, season leaders chart), Squad (photo grid by position), Transfers (arrivals/departures) and History (the former tab, unchanged); a new Player screen (`player/{id}`) with bio, season tiles, rating meter and per-competition bars and table. Charts are plain Compose layouts (no chart library) | Team decision 2026-12-04 (A-11, D-04). History (FR-02) and the profile (FR-03) stay; the rest adds the club information. Chart rules: one hue for one series, legend for two or more, numbers always printed and also listed in a table; the 4 position colours were checked with a colour-blind palette validator. |

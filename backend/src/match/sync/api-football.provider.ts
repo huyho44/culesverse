@@ -1,6 +1,18 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  pickHeadCoach,
+  RawCoach,
+  RawPlayerStats,
+  RawSquad,
+  RawTeamInfo,
+  RawTransferEntry,
+  toClubProfile,
+  toPlayerSeason,
+  toSquad,
+  toTransfers,
+} from './api-football.club-mapper.js';
+import {
   parseCompetitionRef,
   RawFixture,
   RawStandingRow,
@@ -12,16 +24,25 @@ import {
 } from './api-football.mapper.js';
 import {
   FootballProvider,
+  ProviderClubProfile,
+  ProviderCoach,
   ProviderError,
   ProviderFixture,
   ProviderMatchDetails,
+  ProviderPlayerSeason,
+  ProviderSquadPlayer,
   ProviderStanding,
+  ProviderTransfer,
 } from './football-provider.js';
+
+/** Safety stop for paged endpoints (the squad's players fit in 2-3 pages of 20). */
+const MAX_PAGES = 10;
 
 /** Every API-Football v3 response has this envelope. */
 interface Envelope<T> {
   errors: string[] | Record<string, string>;
   response: T[];
+  paging?: { current: number; total: number };
 }
 
 /**
@@ -72,10 +93,64 @@ export class ApiFootballProvider implements FootballProvider {
     return toStandings(raw?.league.standings);
   }
 
+  /** 1 request: GET /teams?id=529 */
+  async getClubProfile(teamRef: string): Promise<ProviderClubProfile | null> {
+    const [raw] = await this.get<RawTeamInfo>('/teams', { id: teamRef });
+    return raw ? toClubProfile(raw) : null;
+  }
+
+  /** 1 request: GET /coachs?team=529 (sic: the provider's spelling) */
+  async getHeadCoach(teamRef: string): Promise<ProviderCoach | null> {
+    const rows = await this.get<RawCoach>('/coachs', { team: teamRef });
+    return pickHeadCoach(rows, Number(teamRef));
+  }
+
+  /** 1 request: GET /players/squads?team=529 */
+  async getSquad(teamRef: string): Promise<ProviderSquadPlayer[]> {
+    const [raw] = await this.get<RawSquad>('/players/squads', {
+      team: teamRef,
+    });
+    return toSquad(raw);
+  }
+
+  /** 1 request per page of 20 players: GET /players?team=529&season=2026&page=N */
+  async getPlayerSeasons(
+    teamRef: string,
+    season: number,
+  ): Promise<ProviderPlayerSeason[]> {
+    const rows: RawPlayerStats[] = [];
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const body = await this.request<RawPlayerStats>('/players', {
+        team: teamRef,
+        season: String(season),
+        page: String(page),
+      });
+      rows.push(...body.response);
+      if (page >= (body.paging?.total ?? 1)) break;
+    }
+    return rows.map((r) => toPlayerSeason(r, Number(teamRef)));
+  }
+
+  /** 1 request: GET /transfers?team=529 (the club's whole transfer history, ~750 moves) */
+  async getTransfers(teamRef: string): Promise<ProviderTransfer[]> {
+    const rows = await this.get<RawTransferEntry>('/transfers', {
+      team: teamRef,
+    });
+    return toTransfers(rows, Number(teamRef));
+  }
+
   private async get<T>(
     path: string,
     params: Record<string, string>,
   ): Promise<T[]> {
+    return (await this.request<T>(path, params)).response;
+  }
+
+  /** One provider call; returns the whole envelope (paged endpoints need "paging"). */
+  private async request<T>(
+    path: string,
+    params: Record<string, string>,
+  ): Promise<Envelope<T>> {
     const key = this.config.get<string>('FOOTBALL_API_KEY');
     if (!key) throw new ProviderError('FOOTBALL_API_KEY is not set.');
 
@@ -112,6 +187,6 @@ export class ApiFootballProvider implements FootballProvider {
       `GET ${path} ${url.searchParams} -> ${body.response.length} item(s), ` +
         `${res.headers.get('x-ratelimit-requests-remaining') ?? '?'} requests left today`,
     );
-    return body.response;
+    return body;
   }
 }

@@ -1,4 +1,9 @@
-import { EventType, MatchStatus } from '@prisma/client';
+import {
+  EventType,
+  MatchStatus,
+  PlayerPosition,
+  TransferDirection,
+} from '@prisma/client';
 
 /**
  * The boundary between the match sync job and a football data provider.
@@ -82,6 +87,88 @@ export interface ProviderStanding {
   points: number;
 }
 
+// ---------- Club information (change log D-04): profile, coach, squad, player stats, transfers ----------
+
+export interface ProviderClubProfile {
+  name: string;
+  foundedYear: number | null;
+  logoUrl: string | null;
+  stadium: {
+    name: string | null;
+    city: string | null;
+    capacity: number | null;
+    imageUrl: string | null;
+  } | null;
+}
+
+export interface ProviderCoach {
+  name: string;
+  photoUrl: string | null;
+  nationality: string | null;
+  birthDate: Date | null;
+  /** Start of the coach's current spell at the club. */
+  since: Date | null;
+}
+
+/** One player of the current first-team squad list. */
+export interface ProviderSquadPlayer {
+  ref: string;
+  name: string;
+  shirtNumber: number | null;
+  position: PlayerPosition | null;
+  photoUrl: string | null;
+}
+
+/** A player's numbers for the club in one competition of one season. */
+export interface ProviderCompetitionStat {
+  competitionRef: string;
+  competitionName: string;
+  competitionLogoUrl: string | null;
+  appearances: number | null;
+  starts: number | null;
+  minutes: number | null;
+  goals: number | null;
+  assists: number | null;
+  yellowCards: number | null;
+  redCards: number | null;
+  rating: number | null;
+}
+
+/** A player's profile plus their per-competition numbers for the club in one season. */
+export interface ProviderPlayerSeason {
+  player: {
+    ref: string;
+    name: string;
+    fullName: string | null;
+    nationality: string | null;
+    birthDate: Date | null;
+    birthPlace: string | null;
+    heightCm: number | null;
+    weightKg: number | null;
+    photoUrl: string | null;
+    injured: boolean;
+    position: PlayerPosition | null;
+  };
+  stats: ProviderCompetitionStat[];
+}
+
+export interface ProviderTransfer {
+  /** Stable across syncs: the same move always gets the same key. */
+  key: string;
+  playerRef: string;
+  playerName: string;
+  playerPhotoUrl: string | null;
+  date: Date;
+  type: string | null;
+  direction: TransferDirection;
+  /** The club the player came from (IN) or went to (OUT); any part may be unknown. */
+  otherTeam: {
+    ref: string | null;
+    name: string | null;
+    crestUrl: string | null;
+  };
+}
+
 export interface FootballProvider {
   readonly name: string;
   /** All fixtures of one team in one season. */
@@ -90,6 +177,19 @@ export interface FootballProvider {
   getMatchDetails(matchRef: string): Promise<ProviderMatchDetails | null>;
   /** The table of a competition; an empty list means it has no standings (e.g. a cup). */
   getStandings(competitionRef: string): Promise<ProviderStanding[]>;
+  /** Name, founding year, crest and stadium; null if the provider does not know the team. */
+  getClubProfile(teamRef: string): Promise<ProviderClubProfile | null>;
+  /** The current head coach; null if none is listed. */
+  getHeadCoach(teamRef: string): Promise<ProviderCoach | null>;
+  /** The current first-team squad list. */
+  getSquad(teamRef: string): Promise<ProviderSquadPlayer[]>;
+  /** Every player with numbers for the team in that season (several provider pages). */
+  getPlayerSeasons(
+    teamRef: string,
+    season: number,
+  ): Promise<ProviderPlayerSeason[]>;
+  /** All known transfers in and out of the team. */
+  getTransfers(teamRef: string): Promise<ProviderTransfer[]>;
 }
 
 /** The provider could not be reached or refused the request (quota, plan, bad key...). */

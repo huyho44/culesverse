@@ -17,12 +17,14 @@ enum UserRole {
   USER
   MODERATOR
   ADMIN
+
   @@map("user_role")
 }
 
 enum UserStatus {
   ACTIVE
   SUSPENDED
+
   @@map("user_status")
 }
 
@@ -30,6 +32,7 @@ enum PublishStatus {
   DRAFT
   PUBLISHED
   WITHDRAWN
+
   @@map("publish_status")
 }
 
@@ -37,7 +40,24 @@ enum HistoryCategory {
   MILESTONE
   TROPHY
   LEGEND
+
   @@map("history_category")
+}
+
+enum PlayerPosition {
+  GOALKEEPER
+  DEFENDER
+  MIDFIELDER
+  ATTACKER
+
+  @@map("player_position")
+}
+
+enum TransferDirection {
+  IN
+  OUT
+
+  @@map("transfer_direction")
 }
 
 enum MatchStatus {
@@ -46,6 +66,7 @@ enum MatchStatus {
   FINISHED
   POSTPONED
   CANCELLED
+
   @@map("match_status")
 }
 
@@ -57,6 +78,7 @@ enum EventType {
   RED_CARD
   SUBSTITUTION
   VAR
+
   @@map("event_type")
 }
 
@@ -64,12 +86,14 @@ enum UgcStatus {
   VISIBLE
   HIDDEN
   DELETED
+
   @@map("ugc_status")
 }
 
 enum DiscussionType {
   MATCH
   TOPIC
+
   @@map("discussion_type")
 }
 
@@ -77,6 +101,7 @@ enum PollStatus {
   DRAFT
   OPEN
   CLOSED
+
   @@map("poll_status")
 }
 
@@ -86,6 +111,7 @@ enum ReportReason {
   OFF_TOPIC
   MISINFORMATION
   OTHER
+
   @@map("report_reason")
 }
 
@@ -93,12 +119,14 @@ enum ReportStatus {
   PENDING
   DISMISSED
   ACTIONED
+
   @@map("report_status")
 }
 
 enum ModerationAction {
   DISMISS
   HIDE
+
   @@map("moderation_action")
 }
 
@@ -115,21 +143,21 @@ model User {
   createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz
 
-  refreshTokens   RefreshToken[]
-  newsItems       NewsItem[]
-  historyEntries  HistoryEntry[]
-  highlights      Highlight[]
-  venues          Venue[]
-  watchParties    WatchParty[]
-  attendances     Attendance[]
-  venueReviews    VenueReview[]
-  comments        Comment[]
-  polls           Poll[]
-  pollVotes       PollVote[]
-  stories         Story[]
-  quizAttempts    QuizAttempt[]
-  reports         Report[]             @relation("ReportReporter")
-  decisions       ModerationDecision[] @relation("DecisionModerator")
+  refreshTokens  RefreshToken[]
+  newsItems      NewsItem[]
+  historyEntries HistoryEntry[]
+  highlights     Highlight[]
+  venues         Venue[]
+  watchParties   WatchParty[]
+  attendances    Attendance[]
+  venueReviews   VenueReview[]
+  comments       Comment[]
+  polls          Poll[]
+  pollVotes      PollVote[]
+  stories        Story[]
+  quizAttempts   QuizAttempt[]
+  reports        Report[]             @relation("ReportReporter")
+  decisions      ModerationDecision[] @relation("DecisionModerator")
 
   @@map("users")
 }
@@ -196,7 +224,101 @@ model ClubProfile {
   summary     String?
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
+  // Filled by the club sync from the football provider (change log D-04); null until the first sync.
+  logoUrl          String?   @map("logo_url")
+  stadiumCity      String?   @map("stadium_city") @db.VarChar(100)
+  stadiumCapacity  Int?      @map("stadium_capacity")
+  stadiumImageUrl  String?   @map("stadium_image_url")
+  coachName        String?   @map("coach_name") @db.VarChar(100)
+  coachPhotoUrl    String?   @map("coach_photo_url")
+  coachNationality String?   @map("coach_nationality") @db.VarChar(60)
+  coachBirthDate   DateTime? @map("coach_birth_date") @db.Date
+  /**
+   * When the current head coach started at the club.
+   */
+  coachSince       DateTime? @map("coach_since") @db.Date
+  clubSyncedAt     DateTime? @map("club_synced_at") @db.Timestamptz
+
   @@map("club_profile")
+}
+
+// ===================== Club squad & transfers (synced from the provider) =====================
+/**
+ * A player of the first-team squad (in_squad = true) or a former one who still has stats.
+ */
+model Player {
+  id          String          @id @default(uuid()) @db.Uuid
+  providerRef String          @unique @map("provider_ref") @db.VarChar(50)
+  name        String          @db.VarChar(100)
+  fullName    String?         @map("full_name") @db.VarChar(150)
+  shirtNumber Int?            @map("shirt_number") @db.SmallInt
+  position    PlayerPosition?
+  nationality String?         @db.VarChar(60)
+  birthDate   DateTime?       @map("birth_date") @db.Date
+  birthPlace  String?         @map("birth_place") @db.VarChar(100)
+  heightCm    Int?            @map("height_cm") @db.SmallInt
+  weightKg    Int?            @map("weight_kg") @db.SmallInt
+  photoUrl    String?         @map("photo_url")
+  injured     Boolean         @default(false)
+  inSquad     Boolean         @default(false) @map("in_squad")
+  syncedAt    DateTime        @map("synced_at") @db.Timestamptz
+
+  stats PlayerSeasonStat[]
+
+  @@index([inSquad, position], map: "idx_players_squad")
+  @@map("players")
+}
+
+/**
+ * One player's numbers in one competition of one season; a missing value is NULL, never 0.
+ */
+model PlayerSeasonStat {
+  id                 String   @id @default(uuid()) @db.Uuid
+  playerId           String   @map("player_id") @db.Uuid
+  season             Int      @db.SmallInt
+  competitionRef     String   @map("competition_ref") @db.VarChar(50)
+  competitionName    String   @map("competition_name") @db.VarChar(100)
+  competitionLogoUrl String?  @map("competition_logo_url")
+  appearances        Int?     @db.SmallInt
+  starts             Int?     @db.SmallInt
+  minutes            Int?
+  goals              Int?     @db.SmallInt
+  assists            Int?     @db.SmallInt
+  yellowCards        Int?     @map("yellow_cards") @db.SmallInt
+  redCards           Int?     @map("red_cards") @db.SmallInt
+  rating             Decimal? @db.Decimal(4, 2)
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([playerId, season, competitionRef])
+  @@index([season], map: "idx_player_stats_season")
+  @@map("player_season_stats")
+}
+
+/**
+ * A player joining (IN) or leaving (OUT) the club, including loans and returns.
+ */
+model Transfer {
+  id               String            @id @default(uuid()) @db.Uuid
+  /**
+   * "<player>|<date>|<from team>|<to team>": a re-sync updates instead of duplicating.
+   */
+  providerKey      String            @unique @map("provider_key") @db.VarChar(150)
+  playerRef        String            @map("player_ref") @db.VarChar(50)
+  playerName       String            @map("player_name") @db.VarChar(100)
+  playerPhotoUrl   String?           @map("player_photo_url")
+  date             DateTime          @db.Date
+  /**
+   * As the provider writes it: "Loan", "Free", "Return from loan", "€ 20M"... null if unknown.
+   */
+  type             String?           @db.VarChar(50)
+  direction        TransferDirection
+  /** The provider sometimes does not know the other club: null, shown as "unknown club". */
+  otherTeamName    String?           @map("other_team_name") @db.VarChar(100)
+  otherTeamLogoUrl String?           @map("other_team_logo_url")
+
+  @@index([direction, date(sort: Desc)], map: "idx_transfers_feed")
+  @@map("transfers")
 }
 
 model Story {
@@ -246,19 +368,19 @@ model Team {
 }
 
 model Match {
-  id            String      @id @default(uuid()) @db.Uuid
-  providerRef   String      @unique @map("provider_ref") @db.VarChar(50)
-  competitionId String      @map("competition_id") @db.Uuid
-  homeTeamId    String      @map("home_team_id") @db.Uuid
-  awayTeamId    String      @map("away_team_id") @db.Uuid
-  kickoffAt     DateTime    @map("kickoff_at") @db.Timestamptz
-  status        MatchStatus
-  homeScore     Int?        @map("home_score") @db.SmallInt
-  awayScore     Int?        @map("away_score") @db.SmallInt
-  stadium       String?     @db.VarChar(100)
-  lastSyncedAt  DateTime    @map("last_synced_at") @db.Timestamptz
+  id              String      @id @default(uuid()) @db.Uuid
+  providerRef     String      @unique @map("provider_ref") @db.VarChar(50)
+  competitionId   String      @map("competition_id") @db.Uuid
+  homeTeamId      String      @map("home_team_id") @db.Uuid
+  awayTeamId      String      @map("away_team_id") @db.Uuid
+  kickoffAt       DateTime    @map("kickoff_at") @db.Timestamptz
+  status          MatchStatus
+  homeScore       Int?        @map("home_score") @db.SmallInt
+  awayScore       Int?        @map("away_score") @db.SmallInt
+  stadium         String?     @db.VarChar(100)
+  lastSyncedAt    DateTime    @map("last_synced_at") @db.Timestamptz
   // When statistics, events and lineups were last fetched (Phase 7 sync job); null = never.
-  detailsSyncedAt DateTime? @map("details_synced_at") @db.Timestamptz
+  detailsSyncedAt DateTime?   @map("details_synced_at") @db.Timestamptz
 
   competition  Competition      @relation(fields: [competitionId], references: [id])
   homeTeam     Team             @relation("HomeTeam", fields: [homeTeamId], references: [id])
@@ -545,10 +667,10 @@ model Quiz {
 }
 
 model QuizQuestion {
-  id        String @id @default(uuid()) @db.Uuid
-  quizId    String @map("quiz_id") @db.Uuid
-  prompt    String @db.VarChar(300)
-  sortOrder Int    @map("sort_order") @db.SmallInt
+  id          String  @id @default(uuid()) @db.Uuid
+  quizId      String  @map("quiz_id") @db.Uuid
+  prompt      String  @db.VarChar(300)
+  sortOrder   Int     @map("sort_order") @db.SmallInt
   // FR-22: shown with the score after the quiz is submitted; null = none supplied.
   explanation String? @db.VarChar(500)
 
