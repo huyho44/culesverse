@@ -68,6 +68,25 @@ class EnvironmentVariables {
   )
   @IsBoolean()
   SYNC_ENABLED: boolean = false;
+
+  /** Turns the 30-minute news import on (news-import/). Off by default, like SYNC_ENABLED. */
+  @Transform(
+    ({ obj }: { obj: Record<string, unknown> }) =>
+      obj.NEWS_IMPORT_ENABLED === 'true' || obj.NEWS_IMPORT_ENABLED === true,
+  )
+  @IsBoolean()
+  NEWS_IMPORT_ENABLED: boolean = false;
+
+  /**
+   * false (default): imported news is saved as DRAFT and an administrator publishes it.
+   * true: imported news is published at once.
+   */
+  @Transform(
+    ({ obj }: { obj: Record<string, unknown> }) =>
+      obj.NEWS_AUTO_PUBLISH === 'true' || obj.NEWS_AUTO_PUBLISH === true,
+  )
+  @IsBoolean()
+  NEWS_AUTO_PUBLISH: boolean = false;
 }
 
 export function validateEnv(
