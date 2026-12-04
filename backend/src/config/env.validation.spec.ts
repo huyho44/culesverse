@@ -21,3 +21,18 @@ describe('validateEnv SYNC_ENABLED', () => {
     );
   });
 });
+
+describe('validateEnv NEWS_AUTO_PUBLISH', () => {
+  it('publishes imported news by default', () => {
+    expect(validateEnv(base).NEWS_AUTO_PUBLISH).toBe(true);
+  });
+
+  it('only "false" turns it off', () => {
+    expect(
+      validateEnv({ ...base, NEWS_AUTO_PUBLISH: 'false' }).NEWS_AUTO_PUBLISH,
+    ).toBe(false);
+    expect(
+      validateEnv({ ...base, NEWS_AUTO_PUBLISH: 'true' }).NEWS_AUTO_PUBLISH,
+    ).toBe(true);
+  });
+});

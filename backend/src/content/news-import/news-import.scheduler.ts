@@ -10,7 +10,7 @@ import {
  * Every 30 minutes: read the news feeds. 4 sources + at most 10 article pages for the
  * club's sitemap, so about 14 small requests per run. Does nothing unless
  * NEWS_IMPORT_ENABLED=true (same idea as SYNC_ENABLED: a developer restarting the
- * server does not fill the database with drafts).
+ * server does not fill the database with news).
  */
 @Injectable()
 export class NewsImportScheduler {

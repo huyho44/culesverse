@@ -49,7 +49,7 @@ Edit `.env`:
 | `FOOTBALL_SEASON`     | `2026` (season 2026/27) with the API-Football Pro plan; `2024` on the free plan (it only serves 2022–2024)                     |
 | `SYNC_ENABLED`        | keep `false` in development (every scheduled run spends provider quota)                                                       |
 | `NEWS_IMPORT_ENABLED` | `true` to read the news feeds every 30 minutes; `false` in development                                                        |
-| `NEWS_AUTO_PUBLISH`   | `false`: imported news waits as a draft for an admin; `true`: published at once                                               |
+| `NEWS_AUTO_PUBLISH`   | `true` (default): imported news is published at once; `false`: it waits as a draft for an admin                               |
 
 ```powershell
 # 3. Install, create the tables, generate the Prisma client, load demo data
@@ -95,8 +95,8 @@ just-finished matches every minute, standings every 3 hours (under 200 provider 
 `POST /api/v1/admin/news-import` (admin) reads Barça headlines from the club's news sitemap, The Guardian,
 Sports Mole and Ara (`src/content/news-import/news-sources.ts`). Each new article is stored with its
 title, a short summary, image link, publisher, publish time and the link to the original; links already
-stored are skipped. Items are drafts unless `NEWS_AUTO_PUBLISH=true`: publish them from the app's
-*Manage news* screen. With `NEWS_IMPORT_ENABLED=true` the import runs every 30 minutes.
+stored are skipped. Items are published at once (withdraw one from the app's *Manage news* screen);
+with `NEWS_AUTO_PUBLISH=false` they wait there as drafts. With `NEWS_IMPORT_ENABLED=true` the import runs every 30 minutes.
 
 ## 3. Run the whole backend in Docker
 

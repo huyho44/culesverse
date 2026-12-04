@@ -38,9 +38,9 @@ export interface NewsImportResult {
 /**
  * Imports Barça headlines from the feeds in news-sources.ts (FR-01, FR-25).
  * Each new article becomes a news item with title, short summary, image link, publisher,
- * publish time and the link to the original. By default it is saved as a DRAFT, so an
- * administrator checks it and publishes it from the admin screen (NEWS_AUTO_PUBLISH=true
- * publishes at once). An article whose link is already stored is skipped, whatever its
+ * publish time and the link to the original. By default it is published at once, like
+ * other sports apps; an administrator can withdraw it from the admin screen
+ * (NEWS_AUTO_PUBLISH=false keeps it as a DRAFT until an admin publishes it). An article whose link is already stored is skipped, whatever its
  * status, so a withdrawn item never comes back.
  */
 @Injectable()

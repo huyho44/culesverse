@@ -35,7 +35,7 @@ with the reason. Items marked **[spec gap]** fill in behaviour the report left o
 - **[spec gap]** `GET /history` returns `{ items, nextCursor: null }` in one page: history has tens of rows.
 - **[spec gap]** "Today's story" is the newest published story whose `publishDate` ≤ today in **Vietnam time (UTC+7)**; future stories stay hidden until their day.
 - News with a null `publisher` or `publishedAt` (allowed by 5.1.2) are still listed, after the dated ones (NFR-04 "unavailable" state).
-- Imported news is saved as `DRAFT` by default and an administrator publishes it (FR-25 workflow); `NEWS_AUTO_PUBLISH=true` publishes at once. It keeps the source's own `publishedAt`. An article whose `source_url` is already stored (any status) is never imported again, so a withdrawn item does not come back. The club's sitemap has no picture or summary, so they are read from the article's Open Graph (link-preview) tags.
+- Imported news is **published at once** by default, like other sports apps (team decision 2026-12-04); an administrator can withdraw any item (FR-25). `NEWS_AUTO_PUBLISH=false` saves it as `DRAFT` instead. It keeps the source's own `publishedAt`. An article whose `source_url` is already stored (any status) is never imported again, so a withdrawn item does not come back. The club's sitemap has no picture or summary, so they are read from the article's Open Graph (link-preview) tags.
 
 ### Match
 - **[spec gap]** Tabs: `POSTPONED` is listed under *upcoming*, `CANCELLED` under *completed* (with a null score).

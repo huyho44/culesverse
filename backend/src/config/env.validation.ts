@@ -78,15 +78,16 @@ class EnvironmentVariables {
   NEWS_IMPORT_ENABLED: boolean = false;
 
   /**
-   * false (default): imported news is saved as DRAFT and an administrator publishes it.
-   * true: imported news is published at once.
+   * true (default): imported news is published at once, like other sports apps; an
+   * administrator can still withdraw an item. false: it waits as DRAFT for an admin.
+   * Only the exact string "false" turns it off.
    */
   @Transform(
     ({ obj }: { obj: Record<string, unknown> }) =>
-      obj.NEWS_AUTO_PUBLISH === 'true' || obj.NEWS_AUTO_PUBLISH === true,
+      obj.NEWS_AUTO_PUBLISH !== 'false' && obj.NEWS_AUTO_PUBLISH !== false,
   )
   @IsBoolean()
-  NEWS_AUTO_PUBLISH: boolean = false;
+  NEWS_AUTO_PUBLISH: boolean = true;
 }
 
 export function validateEnv(
