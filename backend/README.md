@@ -122,18 +122,25 @@ This builds the API image (`Dockerfile`), starts it next to the database, applie
 serves the API on port 3000 (`API_PORT=3100` changes the host port). Seed demo data with
 `docker compose exec api node prisma/seed.ts`. Stop with `docker compose --profile app down`.
 
-### Production deployment (Render + Neon)
+### Production deployment (Azure Container Apps + Neon)
 
-The same image runs at **https://culesverse.onrender.com/api/v1/** (health: `/api/v1/health`).
+The same image runs at **https://culesverse-api.icystone-0cd24900.eastasia.azurecontainerapps.io/api/v1/**
+(health: `/api/v1/health`). Step-by-step setup, updates and troubleshooting: [docs/deploy-azure.md](docs/deploy-azure.md).
 
 | Part | Service | Settings |
 |---|---|---|
 | Database | Neon (free Postgres) | direct (not pooled) connection string with `sslmode=require` |
-| API | Render web service (free), Docker | Root Directory `backend`, Dockerfile Path `./Dockerfile`, Health Check Path `/api/v1/health`, auto-deploy from `main` |
+| Image | Azure Container Registry `culesverse` (Basic) | `culesverse-api:<git short commit>`, built and pushed from a developer machine |
+| API | Azure Container App `culesverse-api` (Consumption, region East Asia) | 0.25 vCPU / 0.5 GiB, ingress on port 3000, HTTP redirected to HTTPS, min = max = **1 replica** |
 
-Environment variables on Render: `NODE_ENV=production`, `PORT=3000`, `DATABASE_URL` (Neon),
-`JWT_ACCESS_SECRET` (at least 32 random characters), `FOOTBALL_API_KEY`, `FOOTBALL_SEASON`, `SYNC_ENABLED`.
-They are entered in the Render dashboard only, never committed. Migrations run when the container starts.
+Variables: `NODE_ENV=production`, `PORT=3000`, `FOOTBALL_SEASON`, `SYNC_ENABLED`, `NEWS_IMPORT_ENABLED`, and
+`DATABASE_URL`, `JWT_ACCESS_SECRET` (at least 32 random characters), `FOOTBALL_API_KEY` as references to
+Container App secrets. They are entered in the Azure portal only, never committed. Migrations run when the
+container starts. One replica always runs, so the API never sleeps and the scheduled jobs run; there is never a
+second replica, because each one would run the scheduled sync and news import again.
+
+Until version 1.3 of the app is released, the earlier Render service (`https://culesverse.onrender.com`) still
+serves version 1.2 from the same Neon database, with its scheduled jobs turned off.
 
 Production holds **real data only**: the administrator and moderator accounts, the club profile, and what the sync
 imports from API-Football. News, history, stories and venues are created by the admin (`/admin/...`).
@@ -152,9 +159,8 @@ Then sign in as `admin@culesverse.local` and call `admin/sync/fixtures`, `admin/
 `admin/sync/club`, `admin/sync/backfill` (repeat until `remaining` is 0) and `admin/sync/h2h`. Do not run `prisma/seed.ts` against production:
 it adds the fake demo users, matches and posts.
 
-In production Swagger is off (`/api/docs` returns 404) and plain HTTP is redirected to HTTPS by Render.
-The free instance sleeps after 15 minutes without requests (about one minute to wake up), and the scheduled
-sync does not run while it sleeps.
+In production Swagger is off (`/api/docs` returns 404) and plain HTTP is redirected to HTTPS by the
+Container Apps ingress (301).
 
 ## 4. Tests
 
