@@ -33,7 +33,7 @@ to `http://127.0.0.1:3000/api/v1/`.
 | Build | Server | Notes |
 |---|---|---|
 | debug | local backend (`api.baseUrl`, default `http://10.0.2.2:3000/api/v1/`) | plain HTTP allowed, demo sign-in buttons if `demo.password` is set |
-| release | `https://culesverse.onrender.com/api/v1/` (set in `app/build.gradle.kts`) | HTTPS only, no demo password inside the APK (NFR-05) |
+| release | `https://culesverse-api.icystone-0cd24900.eastasia.azurecontainerapps.io/api/v1/` (set in `app/build.gradle.kts`) | HTTPS only, no demo password inside the APK (NFR-05) |
 
 Signed APK, either way:
 - **Android Studio:** Build → Generate Signed App Bundle / APK → APK → choose or create a keystore → `release`.
@@ -51,9 +51,9 @@ Keep the keystore and its passwords outside Git; the same keystore must sign eve
 otherwise phones refuse the update. The release and debug builds are signed differently, so uninstall one
 before installing the other. Installers are shared through GitHub Releases, not committed.
 
-The deployed server sleeps after 15 minutes without requests and needs about a minute to wake up, longer
-than the app's 8-second timeout: open `https://culesverse.onrender.com/api/v1/health` in a browser shortly
-before a demo.
+The deployed server (Azure Container Apps) keeps one instance running, so it answers at once, also after
+a long pause. Up to version 1.2 the release build used a Render server that slept after 15 minutes idle;
+install 1.3 or later.
 
 ## Code structure
 

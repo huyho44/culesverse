@@ -18,8 +18,8 @@ val localProps = Properties().apply {
 }
 fun local(key: String, default: String) = localProps.getProperty(key) ?: default
 
-/** The deployed backend (Render). Release builds only talk HTTPS to it (NFR-05). */
-val releaseBaseUrl = "https://culesverse.onrender.com/api/v1/"
+/** The deployed backend (Azure Container Apps, see backend/docs/deploy-azure.md). Release builds only talk HTTPS to it (NFR-05). */
+val releaseBaseUrl = "https://culesverse-api.icystone-0cd24900.eastasia.azurecontainerapps.io/api/v1/"
 
 android {
     namespace = "vn.hcmut.culesverse"
@@ -32,8 +32,8 @@ android {
         applicationId = "vn.hcmut.culesverse"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
 
     signingConfigs {
