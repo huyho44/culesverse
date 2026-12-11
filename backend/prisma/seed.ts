@@ -9,12 +9,14 @@ import {
   DiscussionType,
   UgcStatus,
   PollStatus,
+  PollKind,
   ReportReason,
   ReportStatus,
   ModerationAction,
 } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import type { Prisma } from '@prisma/client';
+import { loadQuizBank } from './quiz-bank.ts';
 
 const prisma = new PrismaClient();
 
@@ -80,7 +82,10 @@ async function seedStaff() {
 }
 
 async function seedContent(adminId: string) {
-  // Children first is not needed here: quizzes/questions/options/attempts cascade from stories.
+  // Daily quizzes (D-06) do not belong to a story: delete them first (questions, options and
+  // attempts cascade), then the bank. Old story quizzes cascade from their stories.
+  await prisma.quiz.deleteMany({ where: { quizDate: { not: null } } });
+  await prisma.quizBankQuestion.deleteMany();
   await prisma.story.deleteMany();
   await prisma.newsItem.deleteMany();
   await prisma.historyEntry.deleteMany();
@@ -204,6 +209,7 @@ async function seedContent(adminId: string) {
   });
 
   // Stories: yesterday and today are visible, tomorrow is published but not yet due.
+  // Since D-06 a story is for reading only; the quiz is the daily quiz from the bank below.
   const stories = [
     { offset: -1, title: 'Yesterday’s story: La Masia' },
     { offset: 0, title: 'Today’s story: Kubala and Les Corts' },
@@ -217,29 +223,11 @@ async function seedContent(adminId: string) {
         publishDate: vnDate(s.offset),
         status: PublishStatus.PUBLISHED,
         createdById: adminId,
-        quiz: {
-          create: {
-            questions: {
-              create: [1, 2, 3].map((n) => ({
-                prompt: `Question ${n} about "${s.title}"?`,
-                sortOrder: n,
-                // FR-22 explanations; question 3 has none, to test the null case
-                explanation:
-                  n === 3 ? null : `Why answer ${n} is correct, explained.`,
-                options: {
-                  create: [
-                    { label: 'Correct answer', isCorrect: true },
-                    { label: 'Wrong answer A', isCorrect: false },
-                    { label: 'Wrong answer B', isCorrect: false },
-                  ],
-                },
-              })),
-            },
-          },
-        },
       },
     });
   }
+
+  await loadQuizBank(prisma, adminId);
 }
 
 // ===================== Matches (Phase 4.2) =====================
@@ -1270,15 +1258,23 @@ async function seedPolls(
     status: PollStatus,
     labels: string[],
     votes: Record<number, { id: string }[]> = {},
-    extra: { matchId?: string; closesAt?: Date; hoursAgo?: number } = {},
+    extra: {
+      matchId?: string;
+      closesAt?: Date;
+      hoursAgo?: number;
+      kind?: PollKind;
+    } = {},
   ) => {
+    const kind = extra.kind ?? PollKind.MANUAL;
     const created = await prisma.poll.create({
       data: {
         question,
         status,
+        kind,
         matchId: extra.matchId ?? null,
         closesAt: extra.closesAt ?? null,
-        createdById: adminId,
+        // D-06: polls of the community job have no creator
+        createdById: kind === PollKind.MANUAL ? adminId : null,
         createdAt: new Date(now - (extra.hoursAgo ?? 0) * HOUR_MS),
         options: {
           create: labels.map((label, i) => ({
@@ -1301,16 +1297,18 @@ async function seedPolls(
     });
   };
 
-  // Open, linked to the Clásico, fan1 has not voted yet.
+  // Open, linked to the Clásico, fan1 has not voted yet. Shaped like the community job's
+  // player-of-the-match poll (D-06), so the job does not open a second one for the Clásico.
   await poll(
-    'Man of the match vs Real Madrid?',
+    'Player of the match: FC Barcelona 3–1 Real Madrid',
     PollStatus.OPEN,
     ['Lamine Yamal', 'Raphinha', 'Pedri', 'Robert Lewandowski'],
     { 0: [fan2, fan3] },
     {
       matchId: match.clasico.id,
-      closesAt: new Date(now + 2 * DAY_MS),
+      closesAt: new Date(now + 1 * DAY_MS),
       hoursAgo: 40,
+      kind: PollKind.MATCH_MOTM,
     },
   );
   // Open without a closing time and without votes.
@@ -1321,14 +1319,20 @@ async function seedPolls(
     {},
     { hoursAgo: 20 },
   );
-  // Closed: final results visible to everyone.
+  // Closed: final results visible to everyone (a prediction poll, closed at kick-off).
   await poll(
-    'Who wins the Clásico?',
+    'FC Barcelona vs Real Madrid: who wins?',
     PollStatus.CLOSED,
-    ['Barça', 'Draw', 'Real Madrid'],
+    ['FC Barcelona win', 'Draw', 'Real Madrid win'],
     { 0: [fan1, fan2], 1: [fan3] },
-    { matchId: match.clasico.id, hoursAgo: 60 },
+    {
+      matchId: match.clasico.id,
+      hoursAgo: 60,
+      kind: PollKind.MATCH_PREDICTION,
+    },
   );
+  // The upcoming matches get their prediction polls from the community job (every 10 minutes
+  // and at start-up), or at once with POST /api/v1/admin/polls/auto.
   // Still OPEN in the table but its closing time has passed: treated as closed.
   await poll(
     'Score prediction vs Sevilla?',

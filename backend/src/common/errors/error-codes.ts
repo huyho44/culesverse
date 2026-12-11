@@ -18,6 +18,8 @@ export const ErrorCode = {
   PARTY_STARTED: 'PARTY_STARTED',
   DISCUSSION_CLOSED: 'DISCUSSION_CLOSED',
   POLL_CLOSED: 'POLL_CLOSED',
+  // change log A-13: only today's daily quiz can be taken
+  QUIZ_CLOSED: 'QUIZ_CLOSED',
   REPORT_RESOLVED: 'REPORT_RESOLVED',
   // other
   RATE_LIMITED: 'RATE_LIMITED',

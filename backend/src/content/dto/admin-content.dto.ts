@@ -2,8 +2,6 @@ import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { HistoryCategory, PublishStatus } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import {
-  ArrayMaxSize,
-  ArrayMinSize,
   IsBoolean,
   IsDate,
   IsEnum,
@@ -12,7 +10,6 @@ import {
   IsString,
   IsUrl,
   MaxLength,
-  ValidateNested,
 } from 'class-validator';
 import { IsDateOnly } from '../../common/admin/admin-helpers.js';
 
@@ -146,61 +143,12 @@ export class UpdateHistoryDto extends PartialType(CreateHistoryDto, PATCH) {
   status?: PublishStatus;
 }
 
-// ===================== Stories and quizzes (FR-27) =====================
+// ===================== Stories (FR-27) =====================
 
-export class QuizOptionInputDto {
-  @ApiProperty({ maxLength: 200 })
-  @Transform(trim)
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(200)
-  label: string;
-
-  @ApiProperty()
-  @IsBoolean()
-  isCorrect: boolean;
-}
-
-export class QuizQuestionInputDto {
-  @ApiProperty({ maxLength: 300 })
-  @Transform(trim)
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(300)
-  prompt: string;
-
-  /** FR-22: shown with the result after the user submits the quiz. Optional. */
-  @ApiPropertyOptional({
-    maxLength: 500,
-    nullable: true,
-    example: 'Cruyff joined from Ajax in 1973 for a world-record fee.',
-  })
-  @IsOptional()
-  @Transform(trim)
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(500)
-  explanation?: string | null;
-
-  /** 2-6 options; exactly one is correct (checked by validateQuiz, FR-27). */
-  @ApiProperty({ type: [QuizOptionInputDto] })
-  @ArrayMinSize(2)
-  @ArrayMaxSize(6)
-  @ValidateNested({ each: true })
-  @Type(() => QuizOptionInputDto)
-  options: QuizOptionInputDto[];
-}
-
-export class QuizInputDto {
-  @ApiProperty({ type: [QuizQuestionInputDto] })
-  @ArrayMinSize(1)
-  @ArrayMaxSize(10)
-  @ValidateNested({ each: true })
-  @Type(() => QuizQuestionInputDto)
-  questions: QuizQuestionInputDto[];
-}
-
-/** POST /admin/stories. FR-27: "publish a story with or without a quiz". */
+/**
+ * POST /admin/stories. FR-27: "publish a story". The quiz is no longer part of a story
+ * (change log A-13): questions go to the bank, POST /admin/quiz-questions.
+ */
 export class CreateStoryDto {
   @ApiProperty({ maxLength: 200 })
   @Transform(trim)
@@ -223,15 +171,9 @@ export class CreateStoryDto {
   @ApiProperty({ example: '2026-12-02' })
   @IsDateOnly()
   publishDate: string;
-
-  @ApiPropertyOptional({ type: QuizInputDto, nullable: true })
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => QuizInputDto)
-  quiz?: QuizInputDto | null;
 }
 
-/** PATCH /admin/stories/:id. quiz replaces the whole quiz; quiz: null removes it. */
+/** PATCH /admin/stories/:id */
 export class UpdateStoryDto extends PartialType(CreateStoryDto, PATCH) {
   @ApiPropertyOptional({ enum: PublishStatus })
   @IsOptional()
