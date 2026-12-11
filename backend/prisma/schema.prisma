@@ -123,6 +123,24 @@ enum PollStatus {
   @@map("poll_status")
 }
 
+/// Who made a poll (change log D-06): an administrator (MANUAL) or the community job, for a match.
+enum PollKind {
+  MANUAL
+  MATCH_PREDICTION
+  MATCH_MOTM
+
+  @@map("poll_kind")
+}
+
+/// Daily quiz mix (change log D-06): 2 easy, 2 medium, 1 hard question a day.
+enum QuizDifficulty {
+  EASY
+  MEDIUM
+  HARD
+
+  @@map("quiz_difficulty")
+}
+
 enum ReportReason {
   ABUSE
   SPAM
@@ -174,6 +192,7 @@ model User {
   pollVotes      PollVote[]
   stories        Story[]
   quizAttempts   QuizAttempt[]
+  quizBank       QuizBankQuestion[]
   reports        Report[]             @relation("ReportReporter")
   decisions      ModerationDecision[] @relation("DecisionModerator")
 
@@ -677,11 +696,14 @@ model Poll {
   matchId     String?    @map("match_id") @db.Uuid
   status      PollStatus @default(DRAFT)
   closesAt    DateTime?  @map("closes_at") @db.Timestamptz
-  createdById String     @map("created_by") @db.Uuid
+  // D-06: MATCH_* polls are made by the community job (one per match and kind, see the
+  // partial unique index in migration community_automation); createdById is then null.
+  kind        PollKind   @default(MANUAL)
+  createdById String?    @map("created_by") @db.Uuid
   createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz
 
   match     Match?       @relation(fields: [matchId], references: [id])
-  createdBy User         @relation(fields: [createdById], references: [id])
+  createdBy User?        @relation(fields: [createdById], references: [id], onDelete: Restrict)
   options   PollOption[]
 
   @@map("polls")
@@ -715,11 +737,15 @@ model PollVote {
   @@map("poll_votes")
 }
 
+/// D-06: a quiz is either the old quiz of a story (storyId) or the daily quiz of one Vietnam
+/// date (quizDate), never both (CHECK quizzes_one_owner). Daily quizzes copy their questions
+/// from the question bank, so editing the bank never changes a quiz someone already took.
 model Quiz {
-  id      String @id @default(uuid()) @db.Uuid
-  storyId String @unique @map("story_id") @db.Uuid
+  id       String    @id @default(uuid()) @db.Uuid
+  storyId  String?   @unique @map("story_id") @db.Uuid
+  quizDate DateTime? @unique @map("quiz_date") @db.Date
 
-  story     Story          @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  story     Story?         @relation(fields: [storyId], references: [id], onDelete: Cascade)
   questions QuizQuestion[]
   attempts  QuizAttempt[]
 
@@ -727,15 +753,18 @@ model Quiz {
 }
 
 model QuizQuestion {
-  id          String  @id @default(uuid()) @db.Uuid
-  quizId      String  @map("quiz_id") @db.Uuid
-  prompt      String  @db.VarChar(300)
-  sortOrder   Int     @map("sort_order") @db.SmallInt
+  id             String  @id @default(uuid()) @db.Uuid
+  quizId         String  @map("quiz_id") @db.Uuid
+  prompt         String  @db.VarChar(300)
+  sortOrder      Int     @map("sort_order") @db.SmallInt
   // FR-22: shown with the score after the quiz is submitted; null = none supplied.
-  explanation String? @db.VarChar(500)
+  explanation    String? @db.VarChar(500)
+  // D-06: the bank question this one was copied from (null for story quizzes)
+  bankQuestionId String? @map("bank_question_id") @db.Uuid
 
-  quiz    Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
-  options QuizOption[]
+  quiz         Quiz              @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  bankQuestion QuizBankQuestion? @relation(fields: [bankQuestionId], references: [id], onDelete: SetNull)
+  options      QuizOption[]
 
   @@map("quiz_questions")
 }
@@ -764,6 +793,40 @@ model QuizAttempt {
 
   @@unique([quizId, userId])
   @@map("quiz_attempts")
+}
+
+/// D-06: the question bank the daily quiz is drawn from (FR-22, FR-27).
+model QuizBankQuestion {
+  id          String         @id @default(uuid()) @db.Uuid
+  prompt      String         @db.VarChar(300)
+  explanation String?        @db.VarChar(500)
+  topic       String?        @db.VarChar(50)
+  difficulty  QuizDifficulty @default(MEDIUM)
+  isActive    Boolean        @default(true) @map("is_active")
+  /// The last daily quiz that used it; the least recently used questions are picked first.
+  lastUsedOn  DateTime?      @map("last_used_on") @db.Date
+  createdById String         @map("created_by") @db.Uuid
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+
+  createdBy User             @relation(fields: [createdById], references: [id])
+  options   QuizBankOption[]
+  copies    QuizQuestion[]
+
+  @@map("quiz_bank_questions")
+}
+
+/// At most one correct option per question (partial unique index); exactly one is checked by the API.
+model QuizBankOption {
+  id         String  @id @default(uuid()) @db.Uuid
+  questionId String  @map("question_id") @db.Uuid
+  label      String  @db.VarChar(200)
+  isCorrect  Boolean @default(false) @map("is_correct")
+  sortOrder  Int     @map("sort_order") @db.SmallInt
+
+  question QuizBankQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@map("quiz_bank_options")
 }
 
 // ===================== Moderation =====================
