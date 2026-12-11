@@ -52,7 +52,17 @@ data class DayProgress(val quizDone: Boolean, val hasQuiz: Boolean, val pollsVot
     /** Steps done out of the steps there are (the quiz, and voting in every open poll). */
     val done: Int get() = (if (quizDone) 1 else 0) + (if (pollsOpen > 0 && pollsVoted == pollsOpen) 1 else 0)
     val total: Int get() = (if (hasQuiz) 1 else 0) + (if (pollsOpen > 0) 1 else 0)
+
+    /** Fill of the progress bar: voting in some of the polls already counts for part of that step. */
+    val fraction: Float get() {
+        if (total == 0) return 0f
+        val polls = if (pollsOpen > 0) pollsVoted.toFloat() / pollsOpen else 0f
+        return ((if (quizDone) 1f else 0f) + polls) / total
+    }
 }
+
+/** "1 comment", "5 comments". */
+fun commentsLabel(count: Int): String = if (count == 1) "1 comment" else "$count comments"
 
 fun dayProgress(quiz: DailyQuiz?, openPolls: List<Poll>): DayProgress = DayProgress(
     quizDone = quiz?.myAttempt != null,

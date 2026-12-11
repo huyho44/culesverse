@@ -46,6 +46,7 @@ import vn.hcmut.culesverse.ui.common.formatDate
 import vn.hcmut.culesverse.ui.common.rememberMessage
 import vn.hcmut.culesverse.ui.rememberRequireLogin
 import vn.hcmut.culesverse.ui.theme.Blue
+import vn.hcmut.culesverse.ui.theme.Garnet
 import vn.hcmut.culesverse.ui.theme.Gold
 import vn.hcmut.culesverse.ui.theme.Green
 import vn.hcmut.culesverse.ui.theme.Ink
@@ -132,21 +133,26 @@ fun DailyQuizScreen() {
     }
 }
 
-/** One question. After grading, the correct option turns green and the explanation appears. */
+/**
+ * One question. After grading, the correct option turns green, a wrong choice of this session turns
+ * garnet with a cross, and the explanation appears.
+ */
 @Composable
 private fun QuizQuestionItem(number: Int, q: QuizQuestion, selected: String?, review: QuizReview?, onSelect: (String) -> Unit) {
     Spacer(Modifier.height(16.dp))
     Text("$number. ${q.prompt}", fontSize = 15.sp, fontWeight = FontWeight.Medium)
     q.options.forEach { o ->
         val correct = review?.correctOptionId == o.id
+        val wrong = review != null && o.id == selected && !correct
         val borderColor = when {
             correct -> Green
+            wrong -> Garnet
             o.id == selected -> Blue
             else -> Line
         }
         Text(
-            (if (correct) "✓  " else "") + o.label,
-            color = if (correct) Green else Ink,
+            (if (correct) "✓  " else if (wrong) "✗  " else "") + o.label,
+            color = if (correct) Green else if (wrong) Garnet else Ink,
             fontWeight = if (correct || o.id == selected) FontWeight.Bold else FontWeight.Normal,
             modifier = Modifier
                 .padding(top = 6.dp)

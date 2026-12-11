@@ -2,9 +2,11 @@ package vn.hcmut.culesverse.ui.community
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -156,9 +158,14 @@ fun CommunityScreen(
 
                 // 3. Daily quiz and daily story side by side.
                 if (data.quiz != null || data.story != null) {
-                    Row(side.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        data.quiz?.let { DailyQuizTile(it, Modifier.weight(1f)) { nav.navigate(Routes.DAILY_QUIZ) } }
-                        data.story?.let { s -> StoryTile(s, Modifier.weight(1f)) { nav.navigate(Routes.story(s.id)) } }
+                    // IntrinsicSize.Min + fillMaxHeight: both tiles take the height of the taller one.
+                    Row(
+                        side.padding(top = 12.dp).height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        val tile = Modifier.weight(1f).fillMaxHeight()
+                        data.quiz?.let { DailyQuizTile(it, tile) { nav.navigate(Routes.DAILY_QUIZ) } }
+                        data.story?.let { s -> StoryTile(s, tile) { nav.navigate(Routes.story(s.id)) } }
                     }
                 }
 

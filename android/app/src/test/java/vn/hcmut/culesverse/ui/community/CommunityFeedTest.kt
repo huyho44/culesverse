@@ -84,4 +84,23 @@ class CommunityFeedTest {
         val nothingToDo = dayProgress(null, emptyList())
         assertEquals(0 to 0, nothingToDo.done to nothingToDo.total)
     }
+
+    @Test
+    fun progressBarCountsPartOfThePollStep() {
+        val oneOfFour = dayProgress(null, listOf(poll("a", "o1"), poll("b", null), poll("c", null), poll("d", null)))
+        assertEquals(0.25f, oneOfFour.fraction, 0.001f)
+        val quizAndHalf = dayProgress(
+            DailyQuiz("q", "2026-12-11", emptyList(), MyAttempt(5, 5, now.toString())),
+            listOf(poll("a", "o1"), poll("b", null)),
+        )
+        assertEquals(0.75f, quizAndHalf.fraction, 0.001f)
+        assertEquals(0f, dayProgress(null, emptyList()).fraction, 0f)
+    }
+
+    @Test
+    fun commentCountIsSingularForOne() {
+        assertEquals("0 comments", commentsLabel(0))
+        assertEquals("1 comment", commentsLabel(1))
+        assertEquals("5 comments", commentsLabel(5))
+    }
 }

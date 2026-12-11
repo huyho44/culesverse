@@ -99,12 +99,14 @@ private fun LogoDisc(size: Dp, content: @Composable () -> Unit) {
     Box(Modifier.size(size).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) { content() }
 }
 
-/** Two crests overlapping, home in front: the badge of a match in lists. */
+/** Two crests overlapping, home on the left and in front, read in the same order as "home vs away". */
 @Composable
 private fun CrestPair(home: Team, away: Team, size: Dp) {
     Box(Modifier.width(size * 1.6f).height(size)) {
-        LogoDisc(size) { TeamLogo(away, size * 0.8f) }
-        Box(Modifier.offset(x = size * 0.6f).border(2.dp, Color.White, CircleShape)) {
+        Box(Modifier.offset(x = size * 0.6f)) {
+            LogoDisc(size) { TeamLogo(away, size * 0.8f) }
+        }
+        Box(Modifier.border(2.dp, Color.White, CircleShape)) {
             LogoDisc(size) { TeamLogo(home, size * 0.8f) }
         }
     }
@@ -175,7 +177,7 @@ fun MatchHeroCard(thread: Discussion, onClick: () -> Unit) {
                 Icon(Icons.AutoMirrored.Filled.Chat, null, tint = Gold, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Join the match thread", color = Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Text("${thread.commentCount} comments", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+                Text(commentsLabel(thread.commentCount), color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
             }
         }
     }
@@ -226,7 +228,7 @@ fun YourDayCard(progress: DayProgress, signedIn: Boolean, onSignIn: () -> Unit) 
             if (progress.total > 0) Text("${progress.done}/${progress.total}", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
         if (progress.total > 0) {
-            val fraction by animateFloatAsState(progress.done.toFloat() / progress.total, tween(600), label = "day")
+            val fraction by animateFloatAsState(progress.fraction, tween(600), label = "day")
             ProgressBar(fraction, color = Green, modifier = Modifier.padding(vertical = 8.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -424,7 +426,7 @@ fun MatchThreadRow(d: Discussion, onClick: () -> Unit) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(m?.let(::matchTitle) ?: d.title, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            ThreadMeta(listOfNotNull(m?.let(::matchState), "${d.commentCount} comments", closedLabel(d)), live = m?.status == "LIVE")
+            ThreadMeta(listOfNotNull(m?.let(::matchState), commentsLabel(d.commentCount), closedLabel(d)), live = m?.status == "LIVE")
             LatestLine(d)
         }
         m?.competition?.logoUrl?.let {
@@ -445,7 +447,7 @@ fun TopicRow(d: Discussion, onClick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(d.title, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val activity = d.lastCommentAt ?: d.createdAt
-            ThreadMeta(listOfNotNull("${d.commentCount} comments", activity?.let(::formatRelative), closedLabel(d)), live = false)
+            ThreadMeta(listOfNotNull(commentsLabel(d.commentCount), activity?.let(::formatRelative), closedLabel(d)), live = false)
             LatestLine(d)
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Muted)
