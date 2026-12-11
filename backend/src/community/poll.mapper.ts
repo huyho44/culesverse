@@ -1,4 +1,4 @@
-import { PollStatus } from '@prisma/client';
+import { PollKind, PollStatus } from '@prisma/client';
 
 /** Pure helpers for polls, unit tested in poll.mapper.spec.ts. */
 
@@ -26,6 +26,7 @@ export interface PollRow {
   question: string;
   status: PollStatus;
   closesAt: Date | null;
+  kind: PollKind;
   matchId: string | null;
   createdAt: Date;
   options: { id: string; label: string; voteCount: number }[];
@@ -48,6 +49,8 @@ export function toPollDto(
     question: poll.question,
     status,
     closesAt: poll.closesAt,
+    // change log A-13: MANUAL (an administrator) or MATCH_PREDICTION / MATCH_MOTM (the community job)
+    kind: poll.kind,
     matchId: poll.matchId,
     createdAt: poll.createdAt,
     myVote,

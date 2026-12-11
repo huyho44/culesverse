@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Patch,
   Post,
@@ -13,6 +15,7 @@ import type { AuthUser } from '../common/auth/auth-user.js';
 import { CurrentUser, Roles } from '../common/auth/decorators.js';
 import { ParseIdPipe } from '../common/validation/parse-id.pipe.js';
 import { AdminPollService } from './admin-poll.service.js';
+import { AutoPollService } from './auto-poll.service.js';
 import {
   AdminPollListQueryDto,
   CreatePollDto,
@@ -25,12 +28,25 @@ import {
 @Roles(UserRole.ADMIN)
 @Controller('admin/polls')
 export class AdminPollController {
-  constructor(private readonly polls: AdminPollService) {}
+  constructor(
+    private readonly polls: AdminPollService,
+    private readonly autoPolls: AutoPollService,
+  ) {}
 
   /** GET /api/v1/admin/polls?status=DRAFT|OPEN|CLOSED -> { items, nextCursor }, with counts */
   @Get()
   list(@Query() query: AdminPollListQueryDto) {
     return this.polls.list(query);
+  }
+
+  /**
+   * POST /api/v1/admin/polls/auto -> { predictionsOpened, predictionsUpdated, motmOpened }
+   * Runs the 10-minute community job now (change log A-13). Declared before ":id".
+   */
+  @Post('auto')
+  @HttpCode(HttpStatus.OK)
+  runAuto() {
+    return this.autoPolls.run();
   }
 
   /** POST /api/v1/admin/polls -> 201, status DRAFT */

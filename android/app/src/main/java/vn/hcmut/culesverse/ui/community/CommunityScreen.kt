@@ -1,31 +1,26 @@
 package vn.hcmut.culesverse.ui.community
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -35,60 +30,62 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import vn.hcmut.culesverse.CulesApp
+import vn.hcmut.culesverse.domain.model.DailyQuiz
 import vn.hcmut.culesverse.domain.model.Discussion
 import vn.hcmut.culesverse.domain.model.Poll
 import vn.hcmut.culesverse.domain.model.Story
 import vn.hcmut.culesverse.domain.repository.CommunityRepository
 import vn.hcmut.culesverse.domain.repository.ContentRepository
-import vn.hcmut.culesverse.ui.common.combineResults
 import vn.hcmut.culesverse.ui.LocalNav
 import vn.hcmut.culesverse.ui.Routes
-import vn.hcmut.culesverse.ui.common.CardBox
+import vn.hcmut.culesverse.ui.common.LightButton
 import vn.hcmut.culesverse.ui.common.LoadViewModel
-import vn.hcmut.culesverse.ui.common.Pill
-import vn.hcmut.culesverse.ui.common.ProgressBar
+import vn.hcmut.culesverse.ui.common.PagedList
 import vn.hcmut.culesverse.ui.common.Screen
 import vn.hcmut.culesverse.ui.common.SectionTitle
 import vn.hcmut.culesverse.ui.common.StateContent
-import vn.hcmut.culesverse.ui.common.formatDay
+import vn.hcmut.culesverse.ui.common.TextTabs
+import vn.hcmut.culesverse.ui.common.UiState
+import vn.hcmut.culesverse.ui.common.combineResults
 import vn.hcmut.culesverse.ui.common.rememberMessage
+import vn.hcmut.culesverse.ui.currentSession
 import vn.hcmut.culesverse.ui.rememberRequireLogin
-import vn.hcmut.culesverse.ui.theme.Blue
-import vn.hcmut.culesverse.ui.theme.Garnet
-import vn.hcmut.culesverse.ui.theme.Gold
-import vn.hcmut.culesverse.ui.theme.Ink
-import vn.hcmut.culesverse.ui.theme.Line
 import vn.hcmut.culesverse.ui.theme.Muted
 
 data class CommunityData(
     val polls: List<Poll>,
-    val story: Story?, // null when no story is published today
-    val discussions: List<Discussion>,
+    val quiz: DailyQuiz?, // null while the question bank is empty
+    val story: Story?, // null when no story is published
+    val matchThreads: PagedList<Discussion>,
+    val topics: PagedList<Discussion>,
 )
 
-/** FR-20..22: polls, the daily story and discussions on one page. */
+/** FR-17..22 on one page (change log M-08): today's match, your day, quiz, story, polls, discussions. */
 class CommunityViewModel(
     private val communityRepo: CommunityRepository,
     contentRepo: ContentRepository,
 ) : LoadViewModel<CommunityData>({
     combineResults {
         val polls = async { communityRepo.polls(status = "OPEN") }
+        val quiz = async { communityRepo.todayQuiz().getOrNull() } // no quiz is not an error
         val story = async { contentRepo.todayStory().getOrNull() } // no story today is not an error
-        val matchTalks = async { communityRepo.discussions(type = "MATCH") }
+        val matchThreads = async { communityRepo.discussions(type = "MATCH") }
         val topics = async { communityRepo.discussions(type = "TOPIC") }
         CommunityData(
             polls.await().getOrThrow(),
+            quiz.await(),
             story.await(),
-            matchTalks.await().getOrThrow() + topics.await().getOrThrow(),
+            matchThreads.await().getOrThrow().let { PagedList(it.items, it.nextCursor) },
+            topics.await().getOrThrow().let { PagedList(it.items, it.nextCursor) },
         )
     }
 }) {
     private var shownBefore = false
 
     /**
-     * Called each time the screen comes back (from a discussion, or from another tab). The
-     * ViewModel outlives those trips, so without this the comment counts stayed as first loaded.
-     * The first call is skipped: init already loads.
+     * Called each time the screen comes back (from a discussion, the quiz, or another tab). The
+     * ViewModel outlives those trips, so without this the counts and the quiz score stayed as
+     * first loaded. The first call is skipped: init already loads.
      */
     fun onScreenResumed() {
         if (shownBefore) load(showSpinner = false) else shownBefore = true
@@ -102,9 +99,30 @@ class CommunityViewModel(
                 .onFailure { onError(it.message ?: "Could not vote") }
         }
     }
+
+    /** Next page of match threads or topics (the server orders them, A-13). */
+    fun loadMore(type: String, onError: (String) -> Unit) {
+        val data = (state.value as? UiState.Success)?.data ?: return
+        val list = if (type == "MATCH") data.matchThreads else data.topics
+        val cursor = list.nextCursor ?: return
+        if (list.loadingMore) return
+        setList(type) { it.copy(loadingMore = true) }
+        viewModelScope.launch {
+            communityRepo.discussions(type, cursor)
+                .onSuccess { page -> setList(type) { PagedList(it.items + page.items, page.nextCursor) } }
+                .onFailure {
+                    setList(type) { l -> l.copy(loadingMore = false) }
+                    onError(it.message ?: "Could not load more")
+                }
+        }
+    }
+
+    private fun setList(type: String, transform: (PagedList<Discussion>) -> PagedList<Discussion>) = update { d ->
+        if (type == "MATCH") d.copy(matchThreads = transform(d.matchThreads)) else d.copy(topics = transform(d.topics))
+    }
 }
 
-/** Figma 08: Community. */
+/** Figma 08: Community, reorganised (change log M-08). */
 @Composable
 fun CommunityScreen(
     vm: CommunityViewModel = viewModel { CommunityViewModel(CulesApp.container.community, CulesApp.container.content) },
@@ -112,97 +130,82 @@ fun CommunityScreen(
     val nav = LocalNav.current
     val message = rememberMessage()
     val requireLogin = rememberRequireLogin()
+    val signedIn = currentSession() != null
     val state by vm.state.collectAsState()
-    // The nav entry is resumed again when the user returns to it: refresh comment counts and polls.
+    // The nav entry is resumed again when the user returns to it: refresh counts, polls and the quiz.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onScreenResumed() }
+    var tab by rememberSaveable { mutableIntStateOf(0) } // 0 = matches, 1 = topics
 
     Screen("Community") {
         StateContent(state, { vm.load() }, errorTitle = "Could not load the community") { data ->
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-                data.polls.forEach { poll ->
-                    PollCard(poll) { optionId -> requireLogin { vm.vote(poll.id, optionId, message) } }
-                    Spacer(Modifier.height(12.dp))
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) {
+                val side = Modifier.padding(horizontal = 16.dp)
+
+                // 1. Today's match: the thread fans are most likely looking for.
+                heroThread(data.matchThreads.items)?.let { hero ->
+                    Column(side) {
+                        MatchHeroCard(hero) { nav.navigate(Routes.discussion(hero.id)) }
+                        Spacer(Modifier.height(12.dp))
+                    }
                 }
-                data.story?.let { story -> StoryCard(story) { nav.navigate(Routes.story(story.id)) } }
 
-                SectionTitle("Match discussions")
-                if (data.discussions.isEmpty()) Text("No discussions yet.", color = Muted)
-                data.discussions.forEach { d ->
-                    DiscussionRow(d) { nav.navigate(Routes.discussion(d.id)) }
+                // 2. What there is to do today, and how much of it is done.
+                Column(side) {
+                    YourDayCard(dayProgress(data.quiz, data.polls), signedIn) { nav.navigate(Routes.SIGN_IN) }
                 }
-            }
-        }
-    }
-}
 
-/**
- * Before voting the options are buttons; after voting (or once closed) they become result bars.
- * The backend hides counts until then (resultsVisible), so the vote is not influenced (FR-21).
- */
-@Composable
-private fun PollCard(poll: Poll, onVote: (String) -> Unit) {
-    CardBox {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Pill("FAN POLL", Garnet)
-            Spacer(Modifier.weight(1f))
-            val closes = if (poll.status == "CLOSED") "Closed" else poll.closesAt?.let { "Closes ${formatDay(it)}" }
-            closes?.let { Text(it, color = Muted, fontSize = 12.sp) }
-        }
-        Spacer(Modifier.height(10.dp))
-        Text(poll.question, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-
-        val total = poll.totalVotes ?: 0
-        poll.options.forEach { o ->
-            if (poll.resultsVisible) {
-                val percent = if (total > 0) (o.voteCount ?: 0) * 100 / total else 0
-                val mine = o.id == poll.myVote
-                Row(Modifier.padding(top = 8.dp)) {
-                    Text(o.label, fontWeight = if (mine) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
-                    Text("$percent%", fontWeight = FontWeight.Bold)
+                // 3. Daily quiz and daily story side by side.
+                if (data.quiz != null || data.story != null) {
+                    Row(side.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        data.quiz?.let { DailyQuizTile(it, Modifier.weight(1f)) { nav.navigate(Routes.DAILY_QUIZ) } }
+                        data.story?.let { s -> StoryTile(s, Modifier.weight(1f)) { nav.navigate(Routes.story(s.id)) } }
+                    }
                 }
-                ProgressBar(percent / 100f, color = if (mine) Blue else Muted, modifier = Modifier.padding(top = 4.dp))
-            } else {
-                Text(
-                    o.label,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(top = 8.dp).fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .border(BorderStroke(1.dp, Line), RoundedCornerShape(12.dp))
-                        .clickable { onVote(o.id) }
-                        .padding(12.dp),
-                )
-            }
-        }
-        if (poll.resultsVisible) Text("$total votes", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-    }
-}
 
-@Composable
-private fun StoryCard(story: Story, onClick: () -> Unit) {
-    CardBox(color = Blue, onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Row { Pill("DAILY STORY", Gold, Ink) }
+                // 4. Polls: one card per page, the next one peeks in from the right.
+                if (data.polls.isNotEmpty()) {
+                    val pager = rememberPagerState { data.polls.size }
+                    Row(side, verticalAlignment = Alignment.CenterVertically) {
+                        SectionTitle("Fan polls", Modifier.weight(1f))
+                        if (data.polls.size > 1) Text("${pager.currentPage + 1} / ${data.polls.size}", color = Muted, fontSize = 12.sp)
+                    }
+                    HorizontalPager(
+                        state = pager,
+                        contentPadding = PaddingValues(start = 16.dp, end = if (data.polls.size > 1) 40.dp else 16.dp),
+                        pageSpacing = 12.dp,
+                        verticalAlignment = Alignment.Top,
+                    ) { page ->
+                        val poll = data.polls[page]
+                        PollCard(poll) { optionId -> requireLogin { vm.vote(poll.id, optionId, message) } }
+                    }
+                }
+
+                // 5. Discussions, in two tabs with their own order (A-13).
                 Spacer(Modifier.height(8.dp))
-                Text(story.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                val sub = story.myAttempt?.let { "Quiz done: ${it.score}/${it.total}" } ?: "Read, then take the quiz"
-                Text(sub, color = Color.White, fontSize = 13.sp)
+                Column(side) {
+                    TextTabs(listOf("Match threads", "Topics"), tab) { tab = it }
+                    val type = if (tab == 0) "MATCH" else "TOPIC"
+                    val list = if (tab == 0) data.matchThreads else data.topics
+                    if (list.items.isEmpty()) {
+                        Text(
+                            if (tab == 0) "No match threads this week yet." else "No topics yet: they appear here when the club opens one.",
+                            color = Muted,
+                            modifier = Modifier.padding(vertical = 16.dp),
+                        )
+                    }
+                    list.items.forEach { d ->
+                        if (tab == 0) MatchThreadRow(d) { nav.navigate(Routes.discussion(d.id)) }
+                        else TopicRow(d) { nav.navigate(Routes.discussion(d.id)) }
+                    }
+                    if (list.nextCursor != null) {
+                        LightButton(
+                            if (list.loadingMore) "Loading…" else "Show more",
+                            onClick = { vm.loadMore(type, message) },
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        )
+                    }
+                }
             }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Color.White)
         }
-    }
-}
-
-@Composable
-private fun DiscussionRow(d: Discussion, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.AutoMirrored.Filled.Chat, null, tint = Blue)
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(d.title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            Text("${d.commentCount} comments" + if (d.isOpen) "" else " · closed", color = Muted, fontSize = 12.sp)
-        }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Muted)
     }
 }

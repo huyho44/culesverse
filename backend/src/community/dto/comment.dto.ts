@@ -14,7 +14,7 @@ import { PaginationQueryDto } from '../../common/pagination/pagination.js';
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
-/** GET /discussions?type=TOPIC  (FR-20). Match discussions are opened from the match page. */
+/** GET /discussions?type=TOPIC|MATCH  (FR-17, FR-20; order: change log A-13). */
 export class DiscussionListQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ enum: DiscussionType, default: DiscussionType.TOPIC })
   @IsOptional()

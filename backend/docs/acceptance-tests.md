@@ -29,14 +29,14 @@ Legend: ✅ automated · 🖐 manual · 📱 checked in the Android client (outs
 | FR-17 | Should | Visible comments with author name and time; empty state | ✅ `community.e2e-spec.ts` › "FR-17 AC" |
 | FR-18 | Should | Valid submission creates one comment; whitespace rejected; a retry creates at most one | ✅ `community.e2e-spec.ts` › "FR-18 AC" (2 tests) + closed discussion |
 | FR-19 | Could | Reply under parent; edit own; delete removes text; others' comments denied | ✅ `community.e2e-spec.ts` › FR-19 (3 tests) |
-| FR-20 | Could | Topic comments with the same rules | ✅ `community.e2e-spec.ts` › "FR-20 AC" |
-| FR-21 | Should | One vote per poll, repeat does not change totals; results after voting; closed poll shows results, no votes | ✅ `community.e2e-spec.ts` › FR-21 (2 tests) |
-| FR-22 | Should | Story readable; registered user submits and sees score and explanations | ✅ `content.e2e-spec.ts` › FR-22 (4 tests) · ✅ unit `quiz-grading.spec.ts` |
+| FR-20 | Could | Topic comments with the same rules | ✅ `community.e2e-spec.ts` › "FR-20 AC" · ✅ "A-13: topics are ordered by latest activity…", "A-13: match threads list live, then the next week…" · ✅ unit `community-feed-rules.spec.ts` |
+| FR-21 | Should | One vote per poll, repeat does not change totals; results after voting; closed poll shows results, no votes | ✅ `community.e2e-spec.ts` › FR-21 (2 tests) · ✅ "D-06 polls opened by the community job" (3 tests) · ✅ unit `auto-poll-rules.spec.ts` |
+| FR-22 | Should | Story readable; registered user submits today's quiz (A-13) and sees score and explanations | ✅ `content.e2e-spec.ts` › "FR-22 daily story and daily quiz" (6 tests) · ✅ unit `quiz-grading.spec.ts`, `daily-quiz-rules.spec.ts` · 📱 `CommunityFeedTest` |
 | FR-23 | Must | Report recorded with reason, enters the queue, receipt confirmed | ✅ `moderation.e2e-spec.ts` › "FR-23 AC" |
 | FR-24 | Must | Queue shows content, reason, status; decision resolves; hidden content not public; members denied, state unchanged | ✅ `moderation.e2e-spec.ts` › FR-24 (3 tests) |
 | FR-25 | Must | Publish with title and source; match content references an existing match; withdraw removes; official label | ✅ `admin.e2e-spec.ts` › FR-25 (4 tests) |
 | FR-26 | Must | Venue with name, city, address; party references existing match and venue; withdraw removes; registered users see "cancelled" | ✅ `admin.e2e-spec.ts` › FR-26 (3 tests) |
-| FR-27 | Should | Poll with ≥ 2 options, open and close keeping results; story with or without quiz; question without correct answer rejected | ✅ `admin.e2e-spec.ts` › FR-27 (2 tests) · ✅ unit `admin-poll-rules.spec.ts`, `story-quiz.spec.ts` |
+| FR-27 | Should | Poll with ≥ 2 options, open and close keeping results; quiz questions managed in the bank (A-13); question without exactly one correct answer rejected | ✅ `admin.e2e-spec.ts` › FR-27 (2 tests) · ✅ unit `admin-poll-rules.spec.ts`, `daily-quiz-rules.spec.ts` |
 
 ## Non-functional requirements (backend part)
 
@@ -61,8 +61,11 @@ Run `npx prisma db seed`, start the API, open `http://localhost:3000/api/docs`.
 | M-05 | Sign in as `moderator@…`, `GET /moderation/reports` | Pending seeded reports |
 | M-06 | Sign in as `admin@…`, `GET /admin/news?status=DRAFT` | The seeded draft |
 | M-07 | Same request as fan1 | 403 `FORBIDDEN` |
+| M-08 | `GET /quizzes/today` (guest), then as fan1 `POST /quizzes/{id}/attempts` | 5 questions without answers; then score + explanations; a second POST is 409 `ALREADY_ATTEMPTED` |
+| M-09 | As admin `POST /admin/polls/auto`, then `GET /polls` | Counts of opened polls; prediction / MOTM polls with `kind` and a `match` card |
+| M-10 | `GET /discussions?type=MATCH`, `GET /discussions?type=TOPIC` | Live/upcoming match threads first; topics by latest comment, with `latestComment` |
 
 ## Counts (last run)
 
-- Unit tests: `npm test` → 16 files, 88 tests.
-- End-to-end tests: `npm run test:e2e` → 7 files, 68 tests.
+- Unit tests: `npm test` → 25 files, 166 tests.
+- End-to-end tests: `npm run test:e2e` → 7 files, 85 tests.

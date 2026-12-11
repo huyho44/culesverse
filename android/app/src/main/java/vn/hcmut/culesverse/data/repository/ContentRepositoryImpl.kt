@@ -4,15 +4,12 @@ import vn.hcmut.culesverse.data.ApiClient
 import vn.hcmut.culesverse.data.local.CacheDao
 import vn.hcmut.culesverse.data.local.toEntity
 import vn.hcmut.culesverse.data.local.toModel
-import vn.hcmut.culesverse.data.remote.QuizAnswer
-import vn.hcmut.culesverse.data.remote.QuizAttemptRequest
 import vn.hcmut.culesverse.domain.model.Cached
 import vn.hcmut.culesverse.domain.model.ClubProfile
 import vn.hcmut.culesverse.domain.model.HistoryEntry
 import vn.hcmut.culesverse.domain.model.NewsItem
 import vn.hcmut.culesverse.domain.model.Page
 import vn.hcmut.culesverse.domain.model.PlayerDetail
-import vn.hcmut.culesverse.domain.model.QuizAttemptResult
 import vn.hcmut.culesverse.domain.model.Squad
 import vn.hcmut.culesverse.domain.model.Story
 import vn.hcmut.culesverse.domain.model.Transfer
@@ -56,9 +53,4 @@ class ContentRepositoryImpl(private val client: ApiClient, private val cache: Ca
 
     override suspend fun story(id: String): Result<Story> =
         apiCall { client.api.story(id) }
-
-    override suspend fun submitQuiz(quizId: String, answers: Map<String, String>): Result<QuizAttemptResult> {
-        val body = QuizAttemptRequest(answers.map { (questionId, optionId) -> QuizAnswer(questionId, optionId) })
-        return apiCall { client.api.submitQuiz(quizId, body) }
-    }
 }

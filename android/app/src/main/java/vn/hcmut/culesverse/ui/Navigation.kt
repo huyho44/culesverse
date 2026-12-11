@@ -45,6 +45,7 @@ import vn.hcmut.culesverse.ui.admin.AdminVenuesScreen
 import vn.hcmut.culesverse.ui.common.LocalSnackbar
 import vn.hcmut.culesverse.ui.club.PlayerScreen
 import vn.hcmut.culesverse.ui.community.CommunityScreen
+import vn.hcmut.culesverse.ui.community.DailyQuizScreen
 import vn.hcmut.culesverse.ui.community.DiscussionScreen
 import vn.hcmut.culesverse.ui.matches.MatchScreen
 import vn.hcmut.culesverse.ui.matches.MatchesScreen
@@ -77,6 +78,7 @@ object Routes {
     const val MODERATION = "moderation"
     const val ADMIN_NEWS = "admin-news"
     const val ADMIN_VENUES = "admin-venues"
+    const val DAILY_QUIZ = "quiz/today" // A-13 / M-08: the daily quiz from the question bank
 
     fun news(id: String) = "news/$id"
     fun story(id: String) = "story/$id"
@@ -98,7 +100,7 @@ private val TABS = listOf(
     Tab(Routes.NEWS, "News", Icons.AutoMirrored.Filled.Article, listOf("news", "story", "player")),
     Tab(Routes.MATCHES, "Matches", Icons.Filled.SportsSoccer, listOf("matches", "match", "standings")),
     Tab(Routes.VENUES, "Venues", Icons.Filled.Place, listOf("venue", "party")),
-    Tab(Routes.COMMUNITY, "Community", Icons.AutoMirrored.Filled.Chat, listOf("community", "discussion")),
+    Tab(Routes.COMMUNITY, "Community", Icons.AutoMirrored.Filled.Chat, listOf("community", "discussion", "quiz")),
     Tab(Routes.PROFILE, "Profile", Icons.Filled.Person, listOf("profile", "sign-in", "moderation", "admin")),
 )
 
@@ -180,6 +182,7 @@ fun CulesNavHost() {
                 composable("match/{id}/venues") { VenuesScreen(matchId = it.id(), onBack = nav::popBackStack) }
                 composable("standings/{id}") { StandingsScreen(it.id()) }
                 composable("discussion/{id}") { DiscussionScreen(it.id()) }
+                composable(Routes.DAILY_QUIZ) { DailyQuizScreen() }
                 composable("venue/{id}") { VenueDetailScreen(it.id()) }
                 composable("party/{id}") { WatchPartyScreen(it.id()) }
                 composable("player/{id}") { PlayerScreen(it.id()) }

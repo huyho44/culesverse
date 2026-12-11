@@ -63,6 +63,9 @@ interface CulesApi {
     @GET("stories/{id}")
     suspend fun story(@Path("id") id: String): Story
 
+    @GET("quizzes/today")
+    suspend fun todayQuiz(): DailyQuiz
+
     @POST("quizzes/{quizId}/attempts")
     suspend fun submitQuiz(@Path("quizId") quizId: String, @Body body: QuizAttemptRequest): QuizAttemptResult
 
@@ -133,7 +136,11 @@ interface CulesApi {
 
     // ----- Community (FR-17..22) -----
     @GET("discussions")
-    suspend fun discussions(@Query("type") type: String = "TOPIC", @Query("cursor") cursor: String? = null): Page<Discussion>
+    suspend fun discussions(
+        @Query("type") type: String = "TOPIC",
+        @Query("cursor") cursor: String? = null,
+        @Query("limit") limit: Int = 20,
+    ): Page<Discussion>
 
     @GET("discussions/{id}/comments")
     suspend fun comments(@Path("id") discussionId: String, @Query("cursor") cursor: String? = null): CommentPage

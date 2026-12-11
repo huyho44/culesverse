@@ -1,4 +1,4 @@
-import { PollStatus } from '@prisma/client';
+import { PollKind, PollStatus } from '@prisma/client';
 import { effectivePollStatus, PollRow, toPollDto } from './poll.mapper.js';
 
 const now = new Date('2026-12-01T12:00:00Z');
@@ -7,6 +7,7 @@ const poll = (overrides: Partial<PollRow> = {}): PollRow => ({
   question: 'Man of the match?',
   status: PollStatus.OPEN,
   closesAt: null,
+  kind: PollKind.MANUAL,
   matchId: null,
   createdAt: new Date('2026-11-30T12:00:00Z'),
   options: [

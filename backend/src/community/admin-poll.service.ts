@@ -24,6 +24,7 @@ const ADMIN_POLL_SELECT = {
   question: true,
   status: true,
   closesAt: true,
+  kind: true, // A-13: MATCH_* polls were opened by the community job
   matchId: true,
   createdAt: true,
   options: {

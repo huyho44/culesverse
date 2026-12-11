@@ -29,6 +29,8 @@ describe('Administration (e2e)', () => {
         .send({ title: 'x', publisher: 'y' })
         .expect(403);
       await api(app, token).get('/admin/news').expect(403);
+      await api(app, token).get('/admin/quiz-questions').expect(403);
+      await api(app, token).post('/admin/polls/auto').expect(403);
     }
     expect(await f.db.newsItem.count()).toBe(0);
   });
@@ -265,43 +267,71 @@ describe('Administration (e2e)', () => {
         .expect(409); // closed stays closed
     });
 
-    it('AC: a quiz question without a correct answer is rejected; a story can have no quiz', async () => {
-      const day = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+    it('AC: a quiz question without a correct answer is rejected; stories are published without a quiz (A-13)', async () => {
       const bad = await as()
-        .post('/admin/stories')
+        .post('/admin/quiz-questions')
         .send({
-          title: 'x',
-          body: 'y',
-          publishDate: day,
-          quiz: {
-            questions: [
-              {
-                prompt: 'Q?',
-                options: [
-                  { label: 'a', isCorrect: false },
-                  { label: 'b', isCorrect: false },
-                ],
-              },
-            ],
-          },
+          prompt: 'Q?',
+          difficulty: 'EASY',
+          options: [
+            { label: 'a', isCorrect: false },
+            { label: 'b', isCorrect: false },
+          ],
         })
         .expect(400);
       expect(bad.body.error.details).toEqual([
-        { field: 'quiz.questions.0.options', issue: 'ONE_CORRECT_ANSWER' },
+        { field: 'options', issue: 'ONE_CORRECT_ANSWER' },
       ]);
 
+      const created = await as()
+        .post('/admin/quiz-questions')
+        .send({
+          prompt: 'Founded in?',
+          difficulty: 'EASY',
+          topic: 'founding',
+          explanation: '29 November 1899.',
+          options: [
+            { label: '1899', isCorrect: true },
+            { label: '1902', isCorrect: false },
+          ],
+        })
+        .expect(201);
+      expect(created.body).toMatchObject({
+        isActive: true,
+        lastUsedOn: null,
+        options: [
+          { label: '1899', isCorrect: true },
+          { label: '1902', isCorrect: false },
+        ],
+      });
+      const retired = await as()
+        .patch(`/admin/quiz-questions/${created.body.id}`)
+        .send({ isActive: false })
+        .expect(200);
+      expect(retired.body.isActive).toBe(false);
+      const list = await as()
+        .get('/admin/quiz-questions?active=false')
+        .expect(200);
+      expect(list.body.items.map((q: { id: string }) => q.id)).toContain(
+        created.body.id,
+      );
+
+      const day = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
       const story = await as()
         .post('/admin/stories')
         .send({ title: 'No quiz', body: 'Text', publishDate: day })
         .expect(201);
-      expect(story.body.quiz).toBeNull();
+      expect(story.body).not.toHaveProperty('quiz');
       await as()
         .patch(`/admin/stories/${story.body.id}`)
         .send({ status: 'PUBLISHED' })
         .expect(200);
-      expect(
-        (await api(app).get(`/stories/${story.body.id}`).expect(200)).body.quiz,
-      ).toBeNull();
+      await api(app).get(`/stories/${story.body.id}`).expect(200);
+      // the old "quiz" field is no longer accepted
+      await as()
+        .post('/admin/stories')
+        .send({ title: 'x', body: 'y', publishDate: day, quiz: null })
+        .expect(400);
     });
   });
 });

@@ -2,13 +2,14 @@ import {
   HistoryCategory,
   PlayerPosition,
   PublishStatus,
+  QuizDifficulty,
   TransferDirection,
   UserRole,
 } from '@prisma/client';
 import { api, createTestApp, resetDatabase, TestApp } from './support/app.js';
 import { Factory, hoursFromNow } from './support/factory.js';
 
-/** FR-01 news, FR-02 history, FR-03 club (+ squad, players, transfers: A-11), FR-22 daily story and quiz. */
+/** FR-01 news, FR-02 history, FR-03 club (+ squad, players, transfers: A-11), FR-22 daily story and daily quiz. */
 describe('Content (e2e)', () => {
   let app: TestApp;
   let f: Factory;
@@ -287,82 +288,105 @@ describe('Content (e2e)', () => {
     });
   });
 
-  describe('FR-22 daily story and quiz', () => {
-    let quizId: string;
-    let questions: {
-      id: string;
-      options: { id: string; isCorrect: boolean }[];
-    }[];
+  describe('FR-22 daily story and daily quiz (change log D-06 / A-13)', () => {
+    const vnToday = () =>
+      new Date(new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10));
 
     beforeAll(async () => {
-      const story = await f.db.story.create({
+      await f.db.story.create({
         data: {
           title: 'Today',
           body: 'Story text',
-          publishDate: new Date(
-            new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10),
-          ),
+          publishDate: vnToday(),
           status: PublishStatus.PUBLISHED,
           createdById: adminId,
-          quiz: {
-            create: {
-              questions: {
-                create: [1, 2].map((n) => ({
-                  prompt: `Q${n}`,
-                  sortOrder: n,
-                  explanation: n === 1 ? 'Because 1899.' : null,
-                  options: {
-                    create: [
-                      { label: 'right', isCorrect: true },
-                      { label: 'wrong', isCorrect: false },
-                    ],
-                  },
-                })),
-              },
-            },
-          },
-        },
-        include: {
-          quiz: {
-            include: {
-              questions: {
-                include: { options: true },
-                orderBy: { sortOrder: 'asc' },
-              },
-            },
-          },
         },
       });
-      quizId = story.quiz!.id;
-      questions = story.quiz!.questions;
+      // Bank: 2 easy, 2 medium, 1 hard, and one inactive question that is never picked.
+      const bank: [QuizDifficulty, string, boolean][] = [
+        [QuizDifficulty.EASY, 'E1', true],
+        [QuizDifficulty.EASY, 'E2', true],
+        [QuizDifficulty.MEDIUM, 'M1', true],
+        [QuizDifficulty.MEDIUM, 'M2', true],
+        [QuizDifficulty.HARD, 'H1', true],
+        [QuizDifficulty.HARD, 'Retired', false],
+      ];
+      for (const [difficulty, prompt, isActive] of bank) {
+        await f.db.quizBankQuestion.create({
+          data: {
+            difficulty,
+            prompt,
+            isActive,
+            explanation: prompt === 'E1' ? 'Because 1899.' : null,
+            createdById: adminId,
+            options: {
+              create: [
+                { label: 'right', isCorrect: true, sortOrder: 1 },
+                { label: 'wrong', isCorrect: false, sortOrder: 2 },
+              ],
+            },
+          },
+        });
+      }
     });
 
-    const answers = (pick: 'right' | 'wrong') =>
-      questions.map((q) => ({
+    /** The correct (or wrong) option of each question of today's quiz, read from the database. */
+    async function answers(quizId: string, pick: 'right' | 'wrong') {
+      const questions = await f.db.quizQuestion.findMany({
+        where: { quizId },
+        orderBy: { sortOrder: 'asc' },
+        include: { options: true },
+      });
+      return questions.map((q) => ({
         questionId: q.id,
         optionId: q.options.find((o) => o.isCorrect === (pick === 'right'))!.id,
       }));
+    }
 
-    it('AC: guests can read the story; the quiz never contains the answers', async () => {
+    it('AC: guests can read the story; it no longer carries a quiz', async () => {
       const res = await api(app).get('/stories/today').expect(200);
       expect(res.body.title).toBe('Today');
-      expect(JSON.stringify(res.body)).not.toMatch(
+      expect(res.body).not.toHaveProperty('quiz');
+    });
+
+    it('today’s quiz is made from the bank once a day: 5 questions, easy first, never the answers', async () => {
+      const first = await api(app).get('/quizzes/today').expect(200);
+      expect(first.body.questions).toHaveLength(5);
+      expect(
+        first.body.questions.map((q: { prompt: string }) => q.prompt),
+      ).toEqual(expect.arrayContaining(['E1', 'E2', 'M1', 'M2', 'H1']));
+      expect(first.body.questions[0].prompt).toMatch(/^E/);
+      expect(first.body.questions[4].prompt).toBe('H1');
+      expect(first.body.myAttempt).toBeNull();
+      expect(JSON.stringify(first.body)).not.toMatch(
         /isCorrect|explanation|correctOptionId/,
       );
+
+      // Same quiz for everyone, and the used questions are marked.
+      const second = await api(app).get('/quizzes/today').expect(200);
+      expect(second.body.id).toBe(first.body.id);
+      expect(
+        await f.db.quiz.count({ where: { quizDate: { not: null } } }),
+      ).toBe(1);
+      expect(
+        await f.db.quizBankQuestion.count({ where: { lastUsedOn: null } }),
+      ).toBe(1); // only the inactive one
     });
 
     it('taking the quiz requires sign-in', async () => {
+      const quiz = await api(app).get('/quizzes/today').expect(200);
       await api(app)
-        .post(`/quizzes/${quizId}/attempts`)
-        .send({ answers: answers('right') })
+        .post(`/quizzes/${quiz.body.id}/attempts`)
+        .send({ answers: await answers(quiz.body.id, 'right') })
         .expect(401);
     });
 
     it('an unanswered question produces a validation message', async () => {
       const user = await f.user();
+      const quiz = await api(app).get('/quizzes/today').expect(200);
       const res = await api(app, user.token)
-        .post(`/quizzes/${quizId}/attempts`)
-        .send({ answers: answers('right').slice(0, 1) })
+        .post(`/quizzes/${quiz.body.id}/attempts`)
+        .send({ answers: (await answers(quiz.body.id, 'right')).slice(0, 4) })
         .expect(400);
       expect(res.body.error.details).toEqual([
         { field: 'answers', issue: 'MISSING_ANSWER' },
@@ -371,27 +395,58 @@ describe('Content (e2e)', () => {
 
     it('AC: a registered user gets the score and the supplied explanations; one attempt only', async () => {
       const user = await f.user();
+      const quiz = await api(app).get('/quizzes/today').expect(200);
+      const right = await answers(quiz.body.id, 'right');
+      const wrong = await answers(quiz.body.id, 'wrong');
       const res = await api(app, user.token)
-        .post(`/quizzes/${quizId}/attempts`)
-        .send({ answers: [answers('right')[0], answers('wrong')[1]] })
+        .post(`/quizzes/${quiz.body.id}/attempts`)
+        .send({ answers: [...right.slice(0, 3), ...wrong.slice(3)] })
         .expect(201);
-      expect(res.body).toMatchObject({ score: 1, total: 2 });
-      expect(
-        res.body.results.map(
-          (r: { explanation: string | null }) => r.explanation,
-        ),
-      ).toEqual(['Because 1899.', null]);
+      expect(res.body).toMatchObject({ score: 3, total: 5 });
+      const e1 = quiz.body.questions.findIndex(
+        (q: { prompt: string }) => q.prompt === 'E1',
+      );
+      expect(res.body.results[e1].explanation).toBe('Because 1899.');
 
       await api(app, user.token)
-        .post(`/quizzes/${quizId}/attempts`)
-        .send({ answers: answers('right') })
+        .post(`/quizzes/${quiz.body.id}/attempts`)
+        .send({ answers: right })
         .expect(409);
 
-      const story = await api(app, user.token)
-        .get('/stories/today')
+      const again = await api(app, user.token)
+        .get('/quizzes/today')
         .expect(200);
-      expect(story.body.myAttempt).toMatchObject({ score: 1, total: 2 });
-      expect(story.body.myAttempt.review[0].explanation).toBe('Because 1899.');
+      expect(again.body.myAttempt).toMatchObject({ score: 3, total: 5 });
+      expect(again.body.myAttempt.review[e1].explanation).toBe('Because 1899.');
+    });
+
+    it('A-13: an earlier day’s quiz can no longer be taken (409 QUIZ_CLOSED)', async () => {
+      const yesterday = await f.db.quiz.create({
+        data: {
+          quizDate: new Date(vnToday().getTime() - 24 * 3600e3),
+          questions: {
+            create: {
+              prompt: 'Old',
+              sortOrder: 1,
+              options: { create: [{ label: 'a', isCorrect: true }] },
+            },
+          },
+        },
+        include: { questions: { include: { options: true } } },
+      });
+      const user = await f.user();
+      const res = await api(app, user.token)
+        .post(`/quizzes/${yesterday.id}/attempts`)
+        .send({
+          answers: [
+            {
+              questionId: yesterday.questions[0].id,
+              optionId: yesterday.questions[0].options[0].id,
+            },
+          ],
+        })
+        .expect(409);
+      expect(res.body.error.code).toBe('QUIZ_CLOSED');
     });
   });
 });

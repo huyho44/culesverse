@@ -50,6 +50,7 @@ Edit `.env`:
 | `SYNC_ENABLED`        | keep `false` in development (every scheduled run spends provider quota)                                                       |
 | `NEWS_IMPORT_ENABLED` | `true` to read the news feeds every 30 minutes; `false` in development                                                        |
 | `NEWS_AUTO_PUBLISH`   | `true` (default): imported news is published at once; `false`: it waits as a draft for an admin                               |
+| `AUTO_POLLS_ENABLED`  | `true` (default): open prediction / player-of-the-match polls every 10 minutes from our own database (no provider calls)      |
 
 ```powershell
 # 3. Install, create the tables, generate the Prisma client, load demo data
@@ -112,6 +113,15 @@ title, a short summary, image link, publisher, publish time and the link to the 
 stored are skipped. Items are published at once (withdraw one from the app's *Manage news* screen);
 with `NEWS_AUTO_PUBLISH=false` they wait there as drafts. With `NEWS_IMPORT_ENABLED=true` the import runs every 30 minutes.
 
+### Community automation
+
+- **Daily quiz**: `GET /api/v1/quizzes/today` builds the day's quiz (Vietnam date) from the question bank on its
+  first call: 5 questions, 2 easy / 2 medium / 1 hard, the least recently used first. The seed loads 60 questions;
+  administrators manage the bank with `/api/v1/admin/quiz-questions`.
+- **Automatic polls**: a prediction poll opens for each scheduled match of the next 7 days and a
+  player-of-the-match poll once a match is finished (from our lineup). It runs at start-up and every 10 minutes
+  while `AUTO_POLLS_ENABLED=true`; `POST /api/v1/admin/polls/auto` (admin) runs it at once.
+
 ## 3. Run the whole backend in Docker
 
 ```powershell
@@ -158,6 +168,18 @@ node prisma/reset-production.ts --confirm=<host of the Neon connection string>
 Then sign in as `admin@culesverse.local` and call `admin/sync/fixtures`, `admin/sync/standings`,
 `admin/sync/club`, `admin/sync/backfill` (repeat until `remaining` is 0) and `admin/sync/h2h`. Do not run `prisma/seed.ts` against production:
 it adds the fake demo users, matches and posts.
+
+The daily quiz needs its question bank. Load the 60 questions once, from the same PowerShell window
+(`DATABASE_URL` still set). It deletes nothing and skips questions already in the bank, so it is safe to
+run again, e.g. after new questions are added to `prisma/quiz-bank.ts`:
+
+```powershell
+npm run quiz-bank:load -- --dry-run
+npm run quiz-bank:load
+```
+
+The questions are recorded as created by `admin@culesverse.local` (`--admin=<email>` for another
+administrator). Until the bank has questions, `GET /quizzes/today` returns 404 and the app hides the quiz.
 
 In production Swagger is off (`/api/docs` returns 404) and plain HTTP is redirected to HTTPS by the
 Container Apps ingress (301).

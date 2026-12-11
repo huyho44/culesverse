@@ -6,15 +6,25 @@ import { isUniqueViolation } from '../common/errors/prisma-errors.js';
 import { decodeCursor, toPage } from '../common/pagination/pagination.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PollListQueryDto, VoteDto } from './dto/poll.dto.js';
-import { effectivePollStatus, toPollDto } from './poll.mapper.js';
+import {
+  CLUB_STADIUM_SELECT,
+  ClubStadium,
+  MATCH_CARD_SELECT,
+  MatchCardRow,
+  toMatchCard,
+} from './match-cards.js';
+import { effectivePollStatus, PollRow, toPollDto } from './poll.mapper.js';
 
 const POLL_SELECT = {
   id: true,
   question: true,
   status: true,
   closesAt: true,
+  kind: true,
   matchId: true,
   createdAt: true,
+  // A-13: the match card (crests, competition logo, background) for polls about a match
+  match: { select: MATCH_CARD_SELECT },
   options: {
     orderBy: { sortOrder: 'asc' },
     select: { id: true, label: true, voteCount: true },
@@ -87,9 +97,10 @@ export class PollService {
       for (const v of votes) myVotes.set(v.pollId, v.optionId);
     }
 
+    const club = await this.club();
     return {
       items: page.items.map((p) =>
-        toPollDto(p, myVotes.get(p.id) ?? null, now),
+        withMatch(p, toPollDto(p, myVotes.get(p.id) ?? null, now), club),
       ),
       nextCursor: page.nextCursor,
     };
@@ -148,7 +159,15 @@ export class PollService {
         where: { id: pollId },
         select: POLL_SELECT,
       });
-      return toPollDto(updated, dto.optionId);
+      const club = updated.match ? await this.club() : null;
+      return withMatch(updated, toPollDto(updated, dto.optionId), club);
+    });
+  }
+
+  private club() {
+    return this.prisma.clubProfile.findUnique({
+      where: { id: 1 },
+      select: CLUB_STADIUM_SELECT,
     });
   }
 
@@ -162,4 +181,12 @@ export class PollService {
     }
     return { createdAt, id: c.id };
   }
+}
+
+function withMatch(
+  row: PollRow & { match: MatchCardRow | null },
+  dto: ReturnType<typeof toPollDto>,
+  club: ClubStadium | null,
+) {
+  return { ...dto, match: row.match ? toMatchCard(row.match, club) : null };
 }

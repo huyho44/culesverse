@@ -88,6 +88,18 @@ class EnvironmentVariables {
   )
   @IsBoolean()
   NEWS_AUTO_PUBLISH: boolean = true;
+
+  /**
+   * Turns on the 10-minute community job (change log D-06): match prediction and player-of-the-
+   * match polls. On by default: it only reads our database and never calls the provider.
+   * Only the exact string "false" turns it off (the e2e tests do, and call the job themselves).
+   */
+  @Transform(
+    ({ obj }: { obj: Record<string, unknown> }) =>
+      obj.AUTO_POLLS_ENABLED !== 'false' && obj.AUTO_POLLS_ENABLED !== false,
+  )
+  @IsBoolean()
+  AUTO_POLLS_ENABLED: boolean = true;
 }
 
 export function validateEnv(

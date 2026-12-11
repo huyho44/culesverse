@@ -29,6 +29,7 @@ export default defineConfig({
       JWT_ACCESS_TTL_SECONDS: '900',
       REFRESH_TOKEN_TTL_DAYS: '30',
       SYNC_ENABLED: 'false', // never call the football provider from tests
+      AUTO_POLLS_ENABLED: 'false', // the tests run the community job themselves
       FOOTBALL_API_KEY: '',
     },
   },

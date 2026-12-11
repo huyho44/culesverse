@@ -196,12 +196,19 @@ data class Story(
     val body: String,
     val imageUrl: String? = null,
     val publishDate: String,
-    val quiz: Quiz? = null,
-    val myAttempt: MyAttempt? = null,
 )
 
+/**
+ * FR-22 with change log A-13: today's quiz, drawn from the question bank, the same for everyone.
+ * [myAttempt] (with the answers) only once the signed-in user has taken it.
+ */
 @Serializable
-data class Quiz(val id: String, val questions: List<QuizQuestion>)
+data class DailyQuiz(
+    val id: String,
+    val quizDate: String,
+    val questions: List<QuizQuestion>,
+    val myAttempt: MyAttempt? = null,
+)
 
 @Serializable
 data class QuizQuestion(val id: String, val prompt: String, val options: List<QuizOption>)
@@ -270,6 +277,9 @@ data class MatchSummary(
     val discussionId: String? = null,
     val highlightCount: Int = 0,
     val watchPartyCount: Int = 0,
+    // A-13 (match card of a poll or a discussion): the club's stadium photo when the match is
+    // played there; null = draw the club-colour stripes
+    val backgroundUrl: String? = null,
 )
 
 /** "67'" = elapsed 67; "45+2'" = elapsed 45, extra 2 (stoppage time). */
@@ -495,7 +505,14 @@ data class Discussion(
     val matchId: String? = null,
     val createdAt: String? = null,
     val commentCount: Int = 0,
+    // A-13: newest visible comment, and the match of a match thread (teams, crests, score...)
+    val lastCommentAt: String? = null,
+    val latestComment: LatestComment? = null,
+    val match: MatchSummary? = null,
 )
+
+@Serializable
+data class LatestComment(val authorName: String, val excerpt: String, val createdAt: String)
 
 @Serializable
 data class Comment(
@@ -526,7 +543,10 @@ data class Poll(
     val question: String,
     val status: String, // OPEN | CLOSED
     val closesAt: String? = null,
+    // A-13: MANUAL (an administrator) | MATCH_PREDICTION | MATCH_MOTM (opened by the server)
+    val kind: String = "MANUAL",
     val matchId: String? = null,
+    val match: MatchSummary? = null,
     val createdAt: String,
     val myVote: String? = null,
     val resultsVisible: Boolean,

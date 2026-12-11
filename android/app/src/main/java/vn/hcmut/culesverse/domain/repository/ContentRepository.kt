@@ -6,7 +6,6 @@ import vn.hcmut.culesverse.domain.model.HistoryEntry
 import vn.hcmut.culesverse.domain.model.NewsItem
 import vn.hcmut.culesverse.domain.model.Page
 import vn.hcmut.culesverse.domain.model.PlayerDetail
-import vn.hcmut.culesverse.domain.model.QuizAttemptResult
 import vn.hcmut.culesverse.domain.model.Squad
 import vn.hcmut.culesverse.domain.model.Story
 import vn.hcmut.culesverse.domain.model.Transfer
@@ -39,7 +38,4 @@ interface ContentRepository {
     suspend fun todayStory(): Result<Story>
 
     suspend fun story(id: String): Result<Story>
-
-    /** [answers]: questionId -> chosen optionId. The server grades them (one attempt per user). */
-    suspend fun submitQuiz(quizId: String, answers: Map<String, String>): Result<QuizAttemptResult>
 }
