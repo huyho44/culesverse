@@ -24,9 +24,8 @@ The emulator reaches the computer at `http://10.0.2.2:3000/api/v1/` (the default
 On a real phone (same Wi-Fi), open **Profile → Server settings** and enter `http://<laptop IP>:3000/api/v1/`.
 Debug builds allow plain HTTP for this; release builds do not.
 
-Android 17 emulators block apps that target API 37 from the local network (10.0.2.2). If the app cannot
-reach the local backend, forward the port with `adb reverse tcp:3000 tcp:3000` and set the server address
-to `http://127.0.0.1:3000/api/v1/`.
+Android 17 blocks apps that target API 37 from the local network (10.0.2.2 or a LAN IP), so debug builds
+target API 36 (`androidComponents` block in `app/build.gradle.kts`); release builds target API 37.
 
 ## Release build (deployed server)
 
@@ -102,8 +101,8 @@ When a reload fails, any screen keeps what it shows and adds a banner "You're of
 responding · Showing data from … · Retry". With nothing saved yet the screen says "You're offline" with Retry.
 The cache holds public content only (no tokens, votes or attendance).
 
-To try it on the emulator: open the three tabs once, then `adb reverse --remove tcp:3000` (or stop the
-backend) and restart the app; `adb reverse tcp:3000 tcp:3000` + Retry brings it back online.
+To try it on the emulator: open the three tabs once, then stop the backend and restart the app;
+start the backend again + Retry brings it back online.
 
 ## Unit tests
 

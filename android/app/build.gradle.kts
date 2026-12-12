@@ -1,3 +1,4 @@
+import com.android.build.api.variant.GeneratesApkBuilder
 import java.util.Properties
 
 plugins {
@@ -72,6 +73,13 @@ android {
         compose = true
         buildConfig = true
     }
+}
+
+// Android 17 blocks apps that target API 37 from the local network, which is where the development
+// server runs (10.0.2.2 or a LAN address). Debug builds therefore target API 36; release builds talk to
+// the deployed server and keep the targetSdk above.
+androidComponents {
+    beforeVariants(selector().withBuildType("debug")) { debug: GeneratesApkBuilder -> debug.targetSdk = 36 }
 }
 
 dependencies {
