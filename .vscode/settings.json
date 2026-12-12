@@ -1,0 +1,6 @@
+{
+  // The Android app is built with Android Studio. If the VS Code Java extension also imports the
+  // Gradle project, it leaves a Gradle process running on its own Java, which has no jlink.exe, and
+  // Android Studio then reuses that process and fails at :app:compileDebugJavaWithJavac.
+  "java.import.gradle.enabled": false
+}
