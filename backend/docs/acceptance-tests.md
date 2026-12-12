@@ -19,8 +19,8 @@ Legend: ✅ automated · 🖐 manual · 📱 checked in the Android client (outs
 | FR-07 | Must | Match page lists published highlights; opening plays or opens the source | ✅ `match.e2e-spec.ts` › "FR-07 AC" · 📱 playback |
 | FR-08 | Should | Timeline in match order; starters vs substitutes, formation; missing data = unavailable | ✅ `match.e2e-spec.ts` › "FR-08 AC" (2 tests) |
 | FR-09 | Should | Standings of a supported competition; none = unavailable | ✅ `match.e2e-spec.ts` › "FR-09 AC" |
-| FR-10 | Must | City shows only its published venues; selecting a match identifies venues screening it | ✅ `venue.e2e-spec.ts` › FR-10 (3 tests) · 📱 distance order, permission denied |
-| FR-11 | Must | Name, address, supplied details and screenings; directions open Maps | ✅ `venue.e2e-spec.ts` › "FR-11 AC" · 📱 Google Maps |
+| FR-10 | Must | City shows only its published venues; selecting a match identifies venues screening it | ✅ `venue.e2e-spec.ts` › FR-10 (3 tests), "A-14" · ✅ Android unit `VenueFeedTest` (venues showing the match stay first when sorted by distance) · 📱 permission denied |
+| FR-11 | Must | Name, address, supplied details and screenings; directions open Maps | ✅ `venue.e2e-spec.ts` › "FR-11 AC" · ✅ Android unit `VenueFeedTest` (directions link) · 📱 Google Maps opens the route |
 | FR-12 | Must | Only upcoming published parties; match, venue, start time; withdrawn not listed | ✅ `venue.e2e-spec.ts` › "FR-12 AC" |
 | FR-13 | Must | Count visible to all; register once (repeat does not increase); cancel decreases; attendees never listed | ✅ `venue.e2e-spec.ts` › FR-13 (3 tests) + "C-05: PARTY_STARTED" |
 | FR-14 | Must | Valid review appears; second submission edits instead; empty state; hidden reviews excluded from list and average | ✅ `venue.e2e-spec.ts` › FR-14 (6 tests) · ✅ `moderation.e2e-spec.ts` › "UF-08" |
@@ -67,5 +67,5 @@ Run `npx prisma db seed`, start the API, open `http://localhost:3000/api/docs`.
 
 ## Counts (last run)
 
-- Unit tests: `npm test` → 25 files, 166 tests.
-- End-to-end tests: `npm run test:e2e` → 7 files, 85 tests.
+- Unit tests: `npm test` → 25 files, 168 tests.
+- End-to-end tests: `npm run test:e2e` → 7 files, 86 tests.
