@@ -47,7 +47,15 @@ export class WatchPartyService {
         startsAt: true,
         capacity: true,
         attendeeCount: true,
-        venue: { select: { id: true, name: true, area: true, city: true } },
+        venue: {
+          select: {
+            id: true,
+            name: true,
+            area: true,
+            city: true,
+            imageUrl: true,
+          },
+        },
         match: { select: MATCH_SUMMARY_SELECT },
       },
     });

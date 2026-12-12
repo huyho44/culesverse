@@ -9,7 +9,7 @@ import {
 import { MATCH_SUMMARY_SELECT, toMatchSummary } from '../match/match.mapper.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { VenueListQueryDto } from './dto/venue-list-query.dto.js';
-import { pickNextScreening, toRating } from './venue.mapper.js';
+import { pickNextScreening, toRating, toRatingCounts } from './venue.mapper.js';
 
 /**
  * Watch parties that are still ahead: published and not started yet.
@@ -26,6 +26,7 @@ const venueListSelect = () =>
     id: true,
     name: true,
     area: true,
+    imageUrl: true,
     latitude: true,
     longitude: true,
     avgRating: true,
@@ -111,6 +112,7 @@ export class VenueService {
         id: v.id,
         name: v.name,
         area: v.area,
+        imageUrl: v.imageUrl,
         latitude: v.latitude.toNumber(),
         longitude: v.longitude.toNumber(),
         avgRating: toRating(v.avgRating),
@@ -148,6 +150,13 @@ export class VenueService {
     });
     if (!venue) throw AppException.notFound('Venue');
 
+    // Same rule as avg_rating: only VISIBLE reviews count (FR-14).
+    const perRating = await this.prisma.venueReview.groupBy({
+      by: ['rating'],
+      where: { venueId, status: UgcStatus.VISIBLE },
+      _count: { _all: true },
+    });
+
     const myReview = userId
       ? await this.prisma.venueReview.findUnique({
           where: { venueId_userId: { venueId, userId } },
@@ -174,6 +183,9 @@ export class VenueService {
       imageUrl: venue.imageUrl,
       avgRating: toRating(venue.avgRating),
       reviewCount: venue.reviewCount,
+      ratingCounts: toRatingCounts(
+        perRating.map((r) => ({ rating: r.rating, count: r._count._all })),
+      ),
       screenings: venue.watchParties.map((p) => ({
         watchPartyId: p.id,
         title: p.title,

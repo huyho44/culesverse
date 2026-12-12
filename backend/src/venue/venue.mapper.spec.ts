@@ -3,6 +3,7 @@ import {
   partyVisibility,
   pickNextScreening,
   toRating,
+  toRatingCounts,
 } from './venue.mapper.js';
 
 describe('toRating (C-04)', () => {
@@ -12,6 +13,27 @@ describe('toRating (C-04)', () => {
 
   it('stays null when the venue has no visible reviews (never 0)', () => {
     expect(toRating(null)).toBeNull();
+  });
+});
+
+describe('toRatingCounts (FR-14, A-14)', () => {
+  it('lists 5 to 1 stars and fills ratings nobody gave with 0', () => {
+    expect(
+      toRatingCounts([
+        { rating: 1, count: 1 },
+        { rating: 4, count: 3 },
+      ]),
+    ).toEqual([
+      { rating: 5, count: 0 },
+      { rating: 4, count: 3 },
+      { rating: 3, count: 0 },
+      { rating: 2, count: 0 },
+      { rating: 1, count: 1 },
+    ]);
+  });
+
+  it('is all zeros for a venue without visible reviews', () => {
+    expect(toRatingCounts([]).every((r) => r.count === 0)).toBe(true);
   });
 });
 

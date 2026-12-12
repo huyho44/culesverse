@@ -7,6 +7,22 @@ export function toRating(value: Prisma.Decimal | null): number | null {
   return value === null ? null : value.toNumber();
 }
 
+export interface RatingCount {
+  rating: number;
+  count: number;
+}
+
+/**
+ * Visible reviews per star for the venue page (change log A-14), always five rows, 5 stars first.
+ * GROUP BY returns no row for a rating nobody gave, so the missing ones are filled with 0.
+ */
+export function toRatingCounts(groups: RatingCount[]): RatingCount[] {
+  return [5, 4, 3, 2, 1].map((rating) => ({
+    rating,
+    count: groups.find((g) => g.rating === rating)?.count ?? 0,
+  }));
+}
+
 export interface Screening {
   id: string;
   matchId: string;

@@ -63,6 +63,23 @@ describe('Venue (e2e)', () => {
       });
     });
 
+    it('A-14: the venue and watch party lists include the venue photo (null when there is none)', async () => {
+      const imageUrl = 'https://example.com/venue.jpg';
+      await f.db.venue.update({
+        where: { id: screening.id },
+        data: { imageUrl },
+      });
+      const venues = await api(app)
+        .get('/venues?city=Ho Chi Minh City')
+        .expect(200);
+      const photoOf = (id: string) =>
+        venues.body.items.find((v: { id: string }) => v.id === id).imageUrl;
+      expect(photoOf(screening.id)).toBe(imageUrl);
+      expect(photoOf(other.id)).toBeNull();
+      const parties = await api(app).get('/watch-parties').expect(200);
+      expect(parties.body.items[0].venue.imageUrl).toBe(imageUrl);
+    });
+
     it('C-04: the city is required; the device location is never needed', async () => {
       const res = await api(app).get('/venues').expect(400);
       expect(
@@ -233,6 +250,15 @@ describe('Venue (e2e)', () => {
         .send({ rating: 4 })
         .expect(201);
       expect(res.body.venue).toEqual({ avgRating: 3, reviewCount: 2 });
+      // A-14: the stars breakdown follows the same rule (the hidden 5 is not counted)
+      const detail = await api(app).get(`/venues/${other.id}`).expect(200);
+      expect(detail.body.ratingCounts).toEqual([
+        { rating: 5, count: 0 },
+        { rating: 4, count: 1 },
+        { rating: 3, count: 0 },
+        { rating: 2, count: 1 },
+        { rating: 1, count: 0 },
+      ]);
     });
 
     it('AC: a venue with no visible reviews shows an empty list', async () => {
