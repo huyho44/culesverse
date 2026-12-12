@@ -71,7 +71,13 @@ export class AdminVenueService {
   async updateVenue(id: string, dto: UpdateVenueDto) {
     assertNotEmpty(dto);
     await this.ensure(this.prisma.venue.count({ where: { id } }), 'Venue');
-    const venue = await this.prisma.venue.update({ where: { id }, data: dto });
+    const update = this.prisma.venue.update({ where: { id }, data: dto });
+    if (dto.imageUrl === undefined) return toVenueView(await update);
+    // A link (or null) replaces an uploaded photo, so the stored picture is no longer needed.
+    const [venue] = await this.prisma.$transaction([
+      update,
+      this.prisma.venuePhoto.deleteMany({ where: { venueId: id } }),
+    ]);
     return toVenueView(venue);
   }
 

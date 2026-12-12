@@ -595,9 +595,23 @@ model Venue {
   createdBy    User          @relation(fields: [createdById], references: [id])
   watchParties WatchParty[]
   reviews      VenueReview[]
+  photo        VenuePhoto?
 
   @@index([city, status], map: "idx_venues_city")
   @@map("venues")
+}
+
+/// A photo uploaded by an administrator (change log D-07). In its own table, so reading venues
+/// never loads the picture; `venues.image_url` points to the endpoint that serves it.
+model VenuePhoto {
+  venueId   String   @id @map("venue_id") @db.Uuid
+  mimeType  String   @map("mime_type") @db.VarChar(50)
+  data      Bytes
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+  @@map("venue_photos")
 }
 
 model WatchParty {

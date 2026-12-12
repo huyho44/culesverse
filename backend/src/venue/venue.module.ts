@@ -4,6 +4,7 @@ import { AdminVenueService } from './admin-venue.service.js';
 import { AttendanceService } from './attendance.service.js';
 import { ReviewController } from './review.controller.js';
 import { ReviewService } from './review.service.js';
+import { VenuePhotoService } from './venue-photo.service.js';
 import { VenueController } from './venue.controller.js';
 import { VenueService } from './venue.service.js';
 import { WatchPartyController } from './watch-party.controller.js';
@@ -23,6 +24,7 @@ import { WatchPartyService } from './watch-party.service.js';
     WatchPartyService,
     AttendanceService,
     AdminVenueService,
+    VenuePhotoService,
   ],
   // The Moderation module checks and hides reviews through ReviewService.
   exports: [ReviewService],
