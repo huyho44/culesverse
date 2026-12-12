@@ -649,9 +649,19 @@ data class VenueDraft(
     val longitude: Double,
     val phone: String?,
     val description: String?,
-    /** https link to a photo of the venue, shown in the lists and on the venue page. */
-    val imageUrl: String?,
 )
+
+/** What the venue form does with the photo, which is sent separately from the other fields (A-15). */
+sealed interface PhotoChange {
+    data object Keep : PhotoChange
+    data object Remove : PhotoChange
+
+    /** [uri]: the picture chosen in the phone's photo picker. */
+    data class Upload(val uri: String) : PhotoChange
+}
+
+/** A point on the map found for an address. [exact] is false when only the district or city was recognised. */
+data class MapPlace(val latitude: Double, val longitude: Double, val label: String, val exact: Boolean)
 
 @Serializable
 data class TeamName(val name: String)

@@ -151,11 +151,6 @@ fun WatchPartyScreen(id: String) {
                         Spacer(Modifier.height(8.dp))
                         LightButton("Share with friends", share, Modifier.fillMaxWidth(), icon = Icons.Filled.Share)
                     }
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        "Attending is a non-binding intention, not a ticket. Only the total is public.",
-                        color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
-                    )
                 }
             }
         }

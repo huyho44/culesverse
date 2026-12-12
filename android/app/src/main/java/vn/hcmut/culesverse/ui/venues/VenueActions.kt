@@ -17,6 +17,10 @@ import vn.hcmut.culesverse.domain.model.WatchParty
 fun openDirections(context: Context, latitude: Double, longitude: Double): Boolean =
     context.open(Intent(Intent.ACTION_VIEW, directionsUrl(latitude, longitude).toUri()))
 
+/** Google Maps (or the browser) with a pin on the point, for the admin to check a venue's position. */
+fun openMap(context: Context, latitude: Double, longitude: Double): Boolean =
+    context.open(Intent(Intent.ACTION_VIEW, "https://www.google.com/maps/search/?api=1&query=$latitude,$longitude".toUri()))
+
 /** The phone app with the number typed in; the user presses call. */
 fun openDialer(context: Context, phone: String): Boolean =
     context.open(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", phone, null)))

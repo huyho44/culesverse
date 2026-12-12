@@ -1,6 +1,10 @@
 package vn.hcmut.culesverse.data.repository
 
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import vn.hcmut.culesverse.data.ApiClient
+import vn.hcmut.culesverse.data.PhotoReader
 import vn.hcmut.culesverse.data.remote.NewsRequest
 import vn.hcmut.culesverse.data.remote.CreateWatchPartyRequest
 import vn.hcmut.culesverse.data.remote.StatusRequest
@@ -15,7 +19,7 @@ import vn.hcmut.culesverse.domain.model.VenueDraft
 import vn.hcmut.culesverse.domain.model.WatchPartyDraft
 import vn.hcmut.culesverse.domain.repository.AdminRepository
 
-class AdminRepositoryImpl(private val client: ApiClient) : AdminRepository {
+class AdminRepositoryImpl(private val client: ApiClient, private val photos: PhotoReader) : AdminRepository {
 
     override suspend fun news(status: String): Result<List<NewsItem>> =
         apiCall { client.api.adminNews(status).items }
@@ -46,7 +50,15 @@ class AdminRepositoryImpl(private val client: ApiClient) : AdminRepository {
         apiCall { client.api.updateVenue(id, draft.toRequest()) }
 
     private fun VenueDraft.toRequest() =
-        VenueRequest(name, address, city, area, latitude, longitude, phone, description, imageUrl)
+        VenueRequest(name, address, city, area, latitude, longitude, phone, description)
+
+    override suspend fun uploadVenuePhoto(id: String, photoUri: String): Result<Unit> = apiCall {
+        val jpeg = photos.readAsJpeg(photoUri).toRequestBody("image/jpeg".toMediaType())
+        client.api.uploadVenuePhoto(id, MultipartBody.Part.createFormData("photo", "venue.jpg", jpeg)).orThrow()
+    }
+
+    override suspend fun removeVenuePhoto(id: String): Result<Unit> =
+        apiCall { client.api.removeVenuePhoto(id).orThrow() }
 
     override suspend fun setVenueStatus(id: String, status: String): Result<AdminVenue> =
         apiCall { client.api.setVenueStatus(id, StatusRequest(status)) }

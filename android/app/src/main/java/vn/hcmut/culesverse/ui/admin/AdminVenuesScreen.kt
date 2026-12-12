@@ -54,16 +54,17 @@ import vn.hcmut.culesverse.CulesApp
 import vn.hcmut.culesverse.domain.model.AdminVenue
 import vn.hcmut.culesverse.domain.model.AdminWatchParty
 import vn.hcmut.culesverse.domain.model.MatchSummary
+import vn.hcmut.culesverse.domain.model.PhotoChange
 import vn.hcmut.culesverse.domain.model.VenueDraft
 import vn.hcmut.culesverse.domain.model.WatchPartyDraft
 import vn.hcmut.culesverse.domain.repository.AdminRepository
 import vn.hcmut.culesverse.domain.repository.MatchRepository
+import vn.hcmut.culesverse.domain.repository.PlaceRepository
 import vn.hcmut.culesverse.ui.LocalNav
 import vn.hcmut.culesverse.ui.common.BlueButton
 import vn.hcmut.culesverse.ui.common.CardBox
 import vn.hcmut.culesverse.ui.common.ChipRow
 import vn.hcmut.culesverse.ui.common.EmptyState
-import vn.hcmut.culesverse.ui.common.FilterPill
 import vn.hcmut.culesverse.ui.common.LightButton
 import vn.hcmut.culesverse.ui.common.ListPadding
 import vn.hcmut.culesverse.ui.common.Pill
@@ -78,7 +79,6 @@ import vn.hcmut.culesverse.ui.common.rememberMessage
 import vn.hcmut.culesverse.ui.theme.Blue
 import vn.hcmut.culesverse.ui.theme.Garnet
 import vn.hcmut.culesverse.ui.theme.Muted
-import vn.hcmut.culesverse.ui.venues.CITIES
 import java.time.Instant
 
 private val STATUSES = listOf("DRAFT" to "Drafts", "PUBLISHED" to "Published", "WITHDRAWN" to "Withdrawn")
@@ -130,14 +130,50 @@ open class StatusListViewModel<T>(private val loader: suspend (status: String) -
 }
 
 /** FR-26: venues are created as drafts, then published or withdrawn. */
-class AdminVenuesViewModel(private val repo: AdminRepository) :
+class AdminVenuesViewModel(private val repo: AdminRepository, private val places: PlaceRepository) :
     StatusListViewModel<AdminVenue>({ status -> repo.venues(status) }) {
 
-    fun create(draft: VenueDraft, onResult: (String) -> Unit) =
-        runAction("Venue draft created", onResult, showDrafts = true) { repo.createVenue(draft) }
+    /** True while the form is being sent; the form stays open until [save] reports that it is done. */
+    var saving by mutableStateOf(false)
+        private set
 
-    fun edit(id: String, draft: VenueDraft, onResult: (String) -> Unit) =
-        runAction("Venue saved", onResult) { repo.updateVenue(id, draft) }
+    /** Why the last [save] failed. Shown inside the form, because a snackbar would be hidden behind it. */
+    var saveError by mutableStateOf<String?>(null)
+        private set
+
+    fun clearSaveError() { saveError = null }
+
+    suspend fun locate(address: String) = places.find(address)
+
+    /**
+     * Creates a venue ([id] null) or changes one, then sends the photo. When the fields are refused,
+     * the form stays open with everything typed. When only the photo fails, the venue is already
+     * saved, so the form closes and the message says how to add the photo.
+     */
+    fun save(id: String?, draft: VenueDraft, photo: PhotoChange, onMessage: (String) -> Unit, onSaved: () -> Unit) {
+        if (saving) return
+        saving = true
+        saveError = null
+        viewModelScope.launch {
+            val venue = (if (id == null) repo.createVenue(draft) else repo.updateVenue(id, draft))
+                .getOrElse {
+                    saving = false
+                    saveError = it.message ?: "Could not save"
+                    return@launch
+                }
+            val photoResult = when (photo) {
+                PhotoChange.Keep -> Result.success(Unit)
+                PhotoChange.Remove -> repo.removeVenuePhoto(venue.id)
+                is PhotoChange.Upload -> repo.uploadVenuePhoto(venue.id, photo.uri)
+            }
+            saving = false
+            onSaved()
+            photoResult
+                .onSuccess { onMessage(if (id == null) "Venue draft created" else "Venue saved") }
+                .onFailure { onMessage("Venue saved, but the photo was not. Press Edit to try again.\n${it.message}") }
+            if (id == null) show("DRAFT") else load(showSpinner = false)
+        }
+    }
 
     fun setStatus(id: String, status: String, onResult: (String) -> Unit) =
         runAction("Venue ${status.lowercase()}", onResult) { repo.setVenueStatus(id, status) }
@@ -186,7 +222,9 @@ fun AdminVenuesScreen() {
     val message = rememberMessage()
     var kind by rememberSaveable { mutableIntStateOf(0) } // 0 = venues, 1 = watch parties
     var creating by remember { mutableStateOf(false) }
-    val venuesVm: AdminVenuesViewModel = viewModel { AdminVenuesViewModel(CulesApp.container.admin) }
+    val venuesVm: AdminVenuesViewModel = viewModel {
+        AdminVenuesViewModel(CulesApp.container.admin, CulesApp.container.places)
+    }
     val partiesVm: AdminPartiesViewModel = viewModel {
         AdminPartiesViewModel(CulesApp.container.admin, CulesApp.container.matches)
     }
@@ -203,9 +241,9 @@ fun AdminVenuesScreen() {
 
     if (creating) {
         if (kind == 0) {
-            VenueDialog(initial = null, onDismiss = { creating = false }) { draft ->
-                creating = false
-                venuesVm.create(draft, message)
+            val close = { creating = false; venuesVm.clearSaveError() }
+            VenueDialog(initial = null, venuesVm.saving, venuesVm.saveError, venuesVm::locate, onDismiss = close) { draft, photo ->
+                venuesVm.save(null, draft, photo, message, onSaved = close)
             }
         } else {
             CreatePartyDialog(partiesVm, message, onDismiss = { creating = false }) { draft ->
@@ -234,9 +272,9 @@ private fun VenueList(vm: AdminVenuesViewModel, message: (String) -> Unit, onCre
     val state by vm.state.collectAsState()
     var editing by remember { mutableStateOf<AdminVenue?>(null) }
     editing?.let { venue ->
-        VenueDialog(venue, onDismiss = { editing = null }) { draft ->
-            editing = null
-            vm.edit(venue.id, draft, message)
+        val close = { editing = null; vm.clearSaveError() }
+        VenueDialog(venue, vm.saving, vm.saveError, vm::locate, onDismiss = close) { draft, photo ->
+            vm.save(venue.id, draft, photo, message, onSaved = close)
         }
     }
     StatusChips(vm)
@@ -300,74 +338,6 @@ private fun PartyCard(p: AdminWatchParty, onStatus: (String) -> Unit) {
 // =====================================================================
 // Create dialogs
 // =====================================================================
-
-/**
- * FR-26: a new venue, or the fields of [initial] to change (its status stays as it is).
- * Name, city and address are required; the coordinates drive directions and distance (FR-10/11).
- */
-@Composable
-private fun VenueDialog(initial: AdminVenue?, onDismiss: () -> Unit, onSave: (VenueDraft) -> Unit) {
-    var name by remember { mutableStateOf(initial?.name ?: "") }
-    var address by remember { mutableStateOf(initial?.address ?: "") }
-    var city by remember { mutableStateOf(initial?.city ?: CITIES.first()) }
-    var area by remember { mutableStateOf(initial?.area ?: "") }
-    var latitude by remember { mutableStateOf(initial?.latitude?.toString() ?: "") }
-    var longitude by remember { mutableStateOf(initial?.longitude?.toString() ?: "") }
-    var phone by remember { mutableStateOf(initial?.phone ?: "") }
-    var description by remember { mutableStateOf(initial?.description ?: "") }
-    var imageUrl by remember { mutableStateOf(initial?.imageUrl ?: "") }
-
-    val lat = latitude.trim().toDoubleOrNull()?.takeIf { it in -90.0..90.0 }
-    val lng = longitude.trim().toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
-    val imageValid = isHttpsOrEmpty(imageUrl)
-    val draft = if (name.isNotBlank() && address.isNotBlank() && lat != null && lng != null && imageValid) {
-        VenueDraft(
-            name.trim(), address.trim(), city, area.trim().ifEmpty { null }, lat, lng,
-            phone = phone.trim().ifEmpty { null },
-            description = description.trim().ifEmpty { null },
-            imageUrl = imageUrl.trim().ifEmpty { null },
-        )
-    } else null
-    val decimal = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "New venue" else "Edit venue") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
-                OutlinedTextField(address, { address = it }, label = { Text("Address") })
-                Text("City", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CITIES.forEach { c -> FilterPill(c, c == city) { city = c } }
-                }
-                OutlinedTextField(area, { area = it }, label = { Text("Area (optional)") }, singleLine = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        latitude, { latitude = it }, label = { Text("Latitude") }, singleLine = true,
-                        isError = latitude.isNotBlank() && lat == null, keyboardOptions = decimal, modifier = Modifier.weight(1f),
-                    )
-                    OutlinedTextField(
-                        longitude, { longitude = it }, label = { Text("Longitude") }, singleLine = true,
-                        isError = longitude.isNotBlank() && lng == null, keyboardOptions = decimal, modifier = Modifier.weight(1f),
-                    )
-                }
-                Text("Google Maps: long-press the place, then copy the coordinates.", color = Muted, fontSize = 12.sp)
-                OutlinedTextField(
-                    phone, { phone = it }, label = { Text("Phone (optional)") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                )
-                OutlinedTextField(description, { description = it }, label = { Text("Description (optional)") }, minLines = 2)
-                OutlinedTextField(
-                    imageUrl, { imageUrl = it }, label = { Text("Photo link, https://… (optional)") }, singleLine = true,
-                    isError = !imageValid, supportingText = if (imageValid) null else { { Text("Not a valid https:// link") } },
-                )
-            }
-        },
-        confirmButton = { Button(onClick = { draft?.let(onSave) }, enabled = draft != null) { Text(if (initial == null) "Create draft" else "Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
-}
 
 /**
  * FR-26: the admin picks an upcoming match and a published venue, so the party always references

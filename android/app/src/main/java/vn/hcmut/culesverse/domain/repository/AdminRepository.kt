@@ -38,6 +38,11 @@ interface AdminRepository {
     /** Replaces every field of the venue with [draft]; the status does not change. */
     suspend fun updateVenue(id: String, draft: VenueDraft): Result<AdminVenue>
 
+    /** Shrinks the picture at [photoUri] on the phone and uploads it; replaces the venue's current photo. */
+    suspend fun uploadVenuePhoto(id: String, photoUri: String): Result<Unit>
+
+    suspend fun removeVenuePhoto(id: String): Result<Unit>
+
     suspend fun setVenueStatus(id: String, status: String): Result<AdminVenue>
 
     /** Newest first (first 50), with venue and match names. */

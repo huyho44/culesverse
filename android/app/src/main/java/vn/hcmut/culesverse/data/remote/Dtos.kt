@@ -93,7 +93,10 @@ data class NewsRequest(
 @Serializable
 data class StatusRequest(val status: String)
 
-/** Body of POST /admin/venues and PATCH /admin/venues/{id}; like [NewsRequest], PATCH sends every field, nulls included. */
+/**
+ * Body of POST /admin/venues and PATCH /admin/venues/{id}; like [NewsRequest], PATCH sends every field, nulls included.
+ * The photo is not here: it has its own endpoints (A-15).
+ */
 @Serializable
 data class VenueRequest(
     val name: String,
@@ -104,7 +107,6 @@ data class VenueRequest(
     val longitude: Double,
     val phone: String? = null,
     val description: String? = null,
-    val imageUrl: String? = null,
 )
 
 @Serializable
