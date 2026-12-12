@@ -23,10 +23,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.SmartDisplay
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -172,6 +174,8 @@ fun ProfileScreen() {
             if (session.role == "ADMIN") {
                 SectionTitle("Manage content")
                 NavRow(Icons.AutoMirrored.Filled.Article, "News", draftsLabel(summary?.newsDrafts)) { nav.navigate(Routes.ADMIN_NEWS) }
+                NavRow(Icons.Filled.EmojiEvents, "Club history") { nav.navigate(Routes.ADMIN_HISTORY) }
+                NavRow(Icons.Filled.SmartDisplay, "Match highlights") { nav.navigate(Routes.ADMIN_HIGHLIGHTS) }
                 NavRow(Icons.Filled.Place, "Venues and watch parties") { nav.navigate(Routes.ADMIN_VENUES) }
             }
 

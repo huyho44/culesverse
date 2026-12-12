@@ -207,6 +207,30 @@ interface CulesApi {
     @POST("admin/news-import")
     suspend fun importNews(): NewsImportResult
 
+    @GET("admin/history")
+    suspend fun adminHistory(@Query("status") status: String? = null, @Query("cursor") cursor: String? = null): Page<HistoryEntry>
+
+    @POST("admin/history")
+    suspend fun createHistory(@Body body: HistoryRequest): HistoryEntry
+
+    @PATCH("admin/history/{id}")
+    suspend fun updateHistory(@Path("id") id: String, @Body body: HistoryRequest): HistoryEntry
+
+    @PATCH("admin/history/{id}")
+    suspend fun setHistoryStatus(@Path("id") id: String, @Body body: StatusRequest): HistoryEntry
+
+    @GET("admin/highlights")
+    suspend fun adminHighlights(@Query("status") status: String? = null, @Query("cursor") cursor: String? = null): Page<AdminHighlight>
+
+    @POST("admin/highlights")
+    suspend fun createHighlight(@Body body: HighlightRequest): AdminHighlight
+
+    @PATCH("admin/highlights/{id}")
+    suspend fun updateHighlight(@Path("id") id: String, @Body body: HighlightRequest): AdminHighlight
+
+    @PATCH("admin/highlights/{id}")
+    suspend fun setHighlightStatus(@Path("id") id: String, @Body body: StatusRequest): AdminHighlight
+
     @POST("admin/sync/club")
     suspend fun syncClub(): ClubSyncResult
 

@@ -81,8 +81,6 @@ import vn.hcmut.culesverse.ui.theme.Garnet
 import vn.hcmut.culesverse.ui.theme.Muted
 import java.time.Instant
 
-private val STATUSES = listOf("DRAFT" to "Drafts", "PUBLISHED" to "Published", "WITHDRAWN" to "Withdrawn")
-
 // =====================================================================
 // ViewModels
 // =====================================================================

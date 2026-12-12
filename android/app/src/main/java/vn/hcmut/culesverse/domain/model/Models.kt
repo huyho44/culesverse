@@ -198,6 +198,7 @@ data class HistoryEntry(
     val description: String? = null,
     val imageUrl: String? = null,
     val source: String? = null,
+    val status: String? = null, // only in admin lists
 )
 
 @Serializable
@@ -631,6 +632,49 @@ data class NewsDraft(
     val isOfficial: Boolean = false,
     /** https link to the article's picture, shown on the news card. */
     val thumbnailUrl: String? = null,
+)
+
+/**
+ * The history form of an administrator (FR-25). [category]: MILESTONE | TROPHY | LEGEND.
+ * [eventDate]: "YYYY-MM-DD"; [periodLabel]: "1973–1978", for entries without one exact day.
+ */
+data class HistoryDraft(
+    val category: String,
+    val title: String,
+    val description: String,
+    val source: String,
+    val periodLabel: String? = null,
+    val eventDate: String? = null,
+    val imageUrl: String? = null,
+)
+
+/** A highlight as administrators see it: any status, with its match (FR-25). Answers to POST and PATCH have no [match]. */
+@Serializable
+data class AdminHighlight(
+    val id: String,
+    val matchId: String,
+    val title: String,
+    val description: String? = null,
+    val sourceName: String,
+    val videoUrl: String,
+    val playableInApp: Boolean = false,
+    val thumbnailUrl: String? = null,
+    val durationSec: Int? = null,
+    val status: String, // DRAFT | PUBLISHED | WITHDRAWN
+    val publishedAt: String? = null,
+    val match: AdminPartyMatch? = null,
+)
+
+/** The highlight form of an administrator. [playableInApp]: only a YouTube video can play inside the app. */
+data class HighlightDraft(
+    val matchId: String,
+    val title: String,
+    val description: String?,
+    val sourceName: String,
+    val videoUrl: String,
+    val playableInApp: Boolean,
+    val thumbnailUrl: String?,
+    val durationSec: Int?,
 )
 
 /** Answer of POST /admin/news-import: how many new articles each source gave. */

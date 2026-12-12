@@ -77,17 +77,43 @@ data class DecisionRequest(val action: String, val note: String? = null)
 
 /**
  * Body of POST /admin/news (create) and PATCH /admin/news/{id} (edit). On PATCH every field is
- * sent, nulls included (AppJson.explicitNulls), so clearing a box in the form clears the field.
+ * sent, nulls included, so clearing a box in the form clears the field. That is why no field has
+ * a default value here: kotlinx.serialization leaves out a field that equals its default.
  */
 @Serializable
 data class NewsRequest(
     val title: String,
     val publisher: String,
-    val summary: String? = null,
-    val body: String? = null,
-    val sourceUrl: String? = null,
-    val isOfficial: Boolean = false,
-    val thumbnailUrl: String? = null,
+    val summary: String?,
+    val body: String?,
+    val sourceUrl: String?,
+    val isOfficial: Boolean,
+    val thumbnailUrl: String?,
+)
+
+/** Body of POST /admin/history and PATCH /admin/history/{id}; like [NewsRequest], PATCH sends every field, nulls included. */
+@Serializable
+data class HistoryRequest(
+    val category: String,
+    val title: String,
+    val description: String,
+    val source: String,
+    val periodLabel: String?,
+    val eventDate: String?,
+    val imageUrl: String?,
+)
+
+/** Body of POST /admin/highlights and PATCH /admin/highlights/{id}; like [NewsRequest], PATCH sends every field, nulls included. */
+@Serializable
+data class HighlightRequest(
+    val matchId: String,
+    val title: String,
+    val description: String?,
+    val sourceName: String,
+    val videoUrl: String,
+    val playableInApp: Boolean,
+    val thumbnailUrl: String?,
+    val durationSec: Int?,
 )
 
 @Serializable
@@ -102,11 +128,11 @@ data class VenueRequest(
     val name: String,
     val address: String,
     val city: String,
-    val area: String? = null,
+    val area: String?,
     val latitude: Double,
     val longitude: Double,
-    val phone: String? = null,
-    val description: String? = null,
+    val phone: String?,
+    val description: String?,
 )
 
 @Serializable

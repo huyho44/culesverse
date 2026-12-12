@@ -46,7 +46,7 @@ import vn.hcmut.culesverse.ui.theme.Muted
 /** FR-02 milestones, trophies and legends (moved here from NewsScreen.kt unchanged). */
 class HistoryViewModel(repo: ContentRepository) : LoadViewModel<List<HistoryEntry>>({ repo.history() })
 
-private val CATEGORIES = listOf("MILESTONE" to "Milestones", "TROPHY" to "Trophies", "LEGEND" to "Legends")
+internal val CATEGORIES = listOf("MILESTONE" to "Milestones", "TROPHY" to "Trophies", "LEGEND" to "Legends")
 
 /** The "History" section of the Club tab (was the "Club History" tab of News). */
 @Composable
@@ -73,8 +73,9 @@ fun ClubHistory(vm: HistoryViewModel = viewModel { HistoryViewModel(CulesApp.con
     }
 }
 
+/** One entry of the timeline; also the preview in the administrator's form (FR-25). */
 @Composable
-private fun HistoryRow(e: HistoryEntry, yearColor: Color) {
+internal fun HistoryRow(e: HistoryEntry, yearColor: Color) {
     Row {
         Text(
             historyYear(e.eventDate, e.periodLabel),

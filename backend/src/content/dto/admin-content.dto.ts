@@ -127,12 +127,13 @@ export class CreateHistoryDto {
   @IsUrl(HTTPS)
   imageUrl?: string | null;
 
-  @ApiPropertyOptional({ maxLength: 200, nullable: true })
-  @IsOptional()
+  /** Where the facts come from (FR-25 rejects a missing source; FR-02 shows it). */
+  @ApiProperty({ maxLength: 200, example: 'FC Barcelona (fcbarcelona.com)' })
   @Transform(trim)
   @IsString()
+  @IsNotEmpty()
   @MaxLength(200)
-  source?: string | null;
+  source: string;
 }
 
 /** PATCH /admin/history/:id */

@@ -15,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -43,11 +42,9 @@ import vn.hcmut.culesverse.domain.model.NewsDraft
 import vn.hcmut.culesverse.domain.model.NewsItem
 import vn.hcmut.culesverse.domain.repository.AdminRepository
 import vn.hcmut.culesverse.ui.LocalNav
-import vn.hcmut.culesverse.ui.common.BlueButton
 import vn.hcmut.culesverse.ui.common.CardBox
 import vn.hcmut.culesverse.ui.common.ChipRow
 import vn.hcmut.culesverse.ui.common.EmptyState
-import vn.hcmut.culesverse.ui.common.LightButton
 import vn.hcmut.culesverse.ui.common.ListPadding
 import vn.hcmut.culesverse.ui.common.LoadViewModel
 import vn.hcmut.culesverse.ui.common.NewsImage
@@ -126,8 +123,6 @@ class AdminNewsViewModel(
         }
     }
 }
-
-private val STATUSES = listOf("DRAFT" to "Drafts", "PUBLISHED" to "Published", "WITHDRAWN" to "Withdrawn")
 
 /** What the editor is open for: a new article, or an existing one. */
 private sealed interface EditorTarget {
@@ -212,10 +207,6 @@ private fun AdminNewsCard(n: NewsItem, onEdit: () -> Unit, onSetStatus: (String)
             Text(it, color = Blue, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LightButton("Edit", onEdit, Modifier.weight(1f), icon = Icons.Filled.Edit)
-            if (n.status == "PUBLISHED") LightButton("Withdraw", { onSetStatus("WITHDRAWN") }, Modifier.weight(1f))
-            else BlueButton("Publish", { onSetStatus("PUBLISHED") }, Modifier.weight(1f))
-        }
+        EditAndStatusButtons(n.status, onEdit, onSetStatus)
     }
 }
