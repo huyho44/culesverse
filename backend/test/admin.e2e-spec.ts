@@ -130,7 +130,12 @@ describe('Administration (e2e)', () => {
     it('drafts are listed for the administrator only', async () => {
       await as()
         .post('/admin/history')
-        .send({ category: 'TROPHY', title: 'Draft trophy', description: 'x' })
+        .send({
+          category: 'TROPHY',
+          title: 'Draft trophy',
+          description: 'x',
+          source: 'FC Barcelona',
+        })
         .expect(201);
       const res = await as().get('/admin/history?status=DRAFT').expect(200);
       expect(res.body.items.map((i: { title: string }) => i.title)).toEqual([
@@ -139,6 +144,36 @@ describe('Administration (e2e)', () => {
       expect((await api(app).get('/history').expect(200)).body.items).toEqual(
         [],
       );
+    });
+
+    it('AC: a history entry needs a source, is browsable once published, and withdrawing removes it', async () => {
+      const entry = {
+        category: 'TROPHY',
+        title: 'Wembley 1992',
+        eventDate: '1992-05-20',
+        description: 'The first European Cup.',
+      };
+      const refused = await as().post('/admin/history').send(entry).expect(400);
+      expect(refused.body.error.details[0].field).toBe('source');
+
+      const { id } = (
+        await as()
+          .post('/admin/history')
+          .send({ ...entry, source: 'FC Barcelona' })
+          .expect(201)
+      ).body;
+      const titles = async () =>
+        (await api(app).get('/history').expect(200)).body.items.map(
+          (i: { title: string }) => i.title,
+        );
+      const patch = (body: object) =>
+        as().patch(`/admin/history/${id}`).send(body);
+      expect(await titles()).toEqual([]);
+      await patch({ status: 'PUBLISHED' }).expect(200);
+      expect(await titles()).toEqual(['Wembley 1992']);
+      await patch({ source: null }).expect(400); // the source cannot be cleared either
+      await patch({ status: 'WITHDRAWN' }).expect(200);
+      expect(await titles()).toEqual([]);
     });
   });
 

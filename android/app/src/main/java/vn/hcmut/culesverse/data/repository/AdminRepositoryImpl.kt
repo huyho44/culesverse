@@ -5,16 +5,23 @@ import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import vn.hcmut.culesverse.data.ApiClient
 import vn.hcmut.culesverse.data.PhotoReader
-import vn.hcmut.culesverse.data.remote.NewsRequest
 import vn.hcmut.culesverse.data.remote.CreateWatchPartyRequest
+import vn.hcmut.culesverse.data.remote.HighlightRequest
+import vn.hcmut.culesverse.data.remote.HistoryRequest
+import vn.hcmut.culesverse.data.remote.NewsRequest
 import vn.hcmut.culesverse.data.remote.StatusRequest
 import vn.hcmut.culesverse.data.remote.VenueRequest
+import vn.hcmut.culesverse.domain.model.AdminHighlight
 import vn.hcmut.culesverse.domain.model.AdminVenue
 import vn.hcmut.culesverse.domain.model.AdminWatchParty
 import vn.hcmut.culesverse.domain.model.ClubSyncResult
+import vn.hcmut.culesverse.domain.model.HighlightDraft
+import vn.hcmut.culesverse.domain.model.HistoryDraft
+import vn.hcmut.culesverse.domain.model.HistoryEntry
 import vn.hcmut.culesverse.domain.model.NewsDraft
 import vn.hcmut.culesverse.domain.model.NewsImportResult
 import vn.hcmut.culesverse.domain.model.NewsItem
+import vn.hcmut.culesverse.domain.model.Page
 import vn.hcmut.culesverse.domain.model.VenueDraft
 import vn.hcmut.culesverse.domain.model.WatchPartyDraft
 import vn.hcmut.culesverse.domain.repository.AdminRepository
@@ -37,6 +44,36 @@ class AdminRepositoryImpl(private val client: ApiClient, private val photos: Pho
         apiCall { client.api.setNewsStatus(id, StatusRequest(status)) }
 
     override suspend fun importNews(): Result<NewsImportResult> = apiCall { client.api.importNews() }
+
+    override suspend fun history(status: String, cursor: String?): Result<Page<HistoryEntry>> =
+        apiCall { client.api.adminHistory(status, cursor) }
+
+    override suspend fun createHistory(draft: HistoryDraft): Result<HistoryEntry> =
+        apiCall { client.api.createHistory(draft.toRequest()) }
+
+    override suspend fun updateHistory(id: String, draft: HistoryDraft): Result<HistoryEntry> =
+        apiCall { client.api.updateHistory(id, draft.toRequest()) }
+
+    private fun HistoryDraft.toRequest() =
+        HistoryRequest(category, title, description, source, periodLabel, eventDate, imageUrl)
+
+    override suspend fun setHistoryStatus(id: String, status: String): Result<HistoryEntry> =
+        apiCall { client.api.setHistoryStatus(id, StatusRequest(status)) }
+
+    override suspend fun highlights(status: String, cursor: String?): Result<Page<AdminHighlight>> =
+        apiCall { client.api.adminHighlights(status, cursor) }
+
+    override suspend fun createHighlight(draft: HighlightDraft): Result<AdminHighlight> =
+        apiCall { client.api.createHighlight(draft.toRequest()) }
+
+    override suspend fun updateHighlight(id: String, draft: HighlightDraft): Result<AdminHighlight> =
+        apiCall { client.api.updateHighlight(id, draft.toRequest()) }
+
+    private fun HighlightDraft.toRequest() =
+        HighlightRequest(matchId, title, description, sourceName, videoUrl, playableInApp, thumbnailUrl, durationSec)
+
+    override suspend fun setHighlightStatus(id: String, status: String): Result<AdminHighlight> =
+        apiCall { client.api.setHighlightStatus(id, StatusRequest(status)) }
 
     override suspend fun syncClub(): Result<ClubSyncResult> = apiCall { client.api.syncClub() }
 

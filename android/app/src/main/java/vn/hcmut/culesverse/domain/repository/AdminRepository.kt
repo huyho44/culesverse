@@ -1,16 +1,21 @@
 package vn.hcmut.culesverse.domain.repository
 
+import vn.hcmut.culesverse.domain.model.AdminHighlight
 import vn.hcmut.culesverse.domain.model.AdminVenue
 import vn.hcmut.culesverse.domain.model.AdminWatchParty
 import vn.hcmut.culesverse.domain.model.ClubSyncResult
+import vn.hcmut.culesverse.domain.model.HighlightDraft
+import vn.hcmut.culesverse.domain.model.HistoryDraft
+import vn.hcmut.culesverse.domain.model.HistoryEntry
 import vn.hcmut.culesverse.domain.model.NewsDraft
 import vn.hcmut.culesverse.domain.model.NewsImportResult
 import vn.hcmut.culesverse.domain.model.NewsItem
+import vn.hcmut.culesverse.domain.model.Page
 import vn.hcmut.culesverse.domain.model.VenueDraft
 import vn.hcmut.culesverse.domain.model.WatchPartyDraft
 
 /**
- * FR-25 news, FR-26 venues and watch parties. Everything is created as a DRAFT,
+ * FR-25 news, history and highlights, FR-26 venues and watch parties. Everything is created as a DRAFT,
  * then published or withdrawn; withdrawing hides it from public browsing.
  */
 interface AdminRepository {
@@ -26,6 +31,28 @@ interface AdminRepository {
 
     /** Reads the news sources now; new articles are published at once (unless the server keeps them as drafts). */
     suspend fun importNews(): Result<NewsImportResult>
+
+    /** One page of history entries, the last created first. */
+    suspend fun history(status: String, cursor: String? = null): Result<Page<HistoryEntry>>
+
+    suspend fun createHistory(draft: HistoryDraft): Result<HistoryEntry>
+
+    /** Replaces every field of the entry with [draft]; the status does not change. */
+    suspend fun updateHistory(id: String, draft: HistoryDraft): Result<HistoryEntry>
+
+    suspend fun setHistoryStatus(id: String, status: String): Result<HistoryEntry>
+
+    /** One page of highlights with their match: never published ones first, then the last published. */
+    suspend fun highlights(status: String, cursor: String? = null): Result<Page<AdminHighlight>>
+
+    /** Rejected with 400 when the match does not exist. */
+    suspend fun createHighlight(draft: HighlightDraft): Result<AdminHighlight>
+
+    /** Replaces every field of the highlight with [draft]; the status does not change. */
+    suspend fun updateHighlight(id: String, draft: HighlightDraft): Result<AdminHighlight>
+
+    /** A withdrawn video is never added again by the automatic import. */
+    suspend fun setHighlightStatus(id: String, status: String): Result<AdminHighlight>
 
     /** Fetches profile, coach, squad, players' numbers and transfers from the football provider now (A-11). */
     suspend fun syncClub(): Result<ClubSyncResult>

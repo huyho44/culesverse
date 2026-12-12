@@ -90,7 +90,7 @@ ui/
   venues/  
   community/  
   profile/     
-  admin/
+  admin/               Manage news, history, highlights, venues and watch parties; shared form (AdminCommon.kt)
 ```
 
 Every screen follows the same pattern: a small ViewModel (`LoadViewModel` / `PagedViewModel`)

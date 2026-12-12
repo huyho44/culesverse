@@ -40,6 +40,8 @@ import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.launch
 import vn.hcmut.culesverse.CulesApp
 import vn.hcmut.culesverse.domain.model.Session
+import vn.hcmut.culesverse.ui.admin.AdminHighlightsScreen
+import vn.hcmut.culesverse.ui.admin.AdminHistoryScreen
 import vn.hcmut.culesverse.ui.admin.AdminNewsScreen
 import vn.hcmut.culesverse.ui.admin.AdminVenuesScreen
 import vn.hcmut.culesverse.ui.common.LocalSnackbar
@@ -81,6 +83,8 @@ object Routes {
     const val MY_REVIEWS = "profile/reviews"
     const val MODERATION = "moderation"
     const val ADMIN_NEWS = "admin-news"
+    const val ADMIN_HISTORY = "admin-history"
+    const val ADMIN_HIGHLIGHTS = "admin-highlights"
     const val ADMIN_VENUES = "admin-venues"
     const val DAILY_QUIZ = "quiz/today" // A-13 / M-08: the daily quiz from the question bank
 
@@ -180,6 +184,8 @@ fun CulesNavHost() {
                 composable(Routes.MY_REVIEWS) { MyReviewsScreen() }
                 composable(Routes.MODERATION) { ModerationScreen() }
                 composable(Routes.ADMIN_NEWS) { AdminNewsScreen() }
+                composable(Routes.ADMIN_HISTORY) { AdminHistoryScreen() }
+                composable(Routes.ADMIN_HIGHLIGHTS) { AdminHighlightsScreen() }
                 composable(Routes.ADMIN_VENUES) { AdminVenuesScreen() }
 
                 composable("news/{id}") { NewsDetailScreen(it.id()) }
