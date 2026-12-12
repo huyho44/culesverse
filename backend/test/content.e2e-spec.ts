@@ -115,6 +115,13 @@ describe('Content (e2e)', () => {
           {
             category: HistoryCategory.LEGEND,
             title: 'Cruyff',
+            periodLabel: '1973–1978',
+            description: 'x',
+          },
+          {
+            category: HistoryCategory.LEGEND,
+            title: 'Kubala',
+            periodLabel: '1950–1961',
             description: 'x',
           },
         ].map((h) => ({
@@ -137,6 +144,14 @@ describe('Content (e2e)', () => {
           source: 'Club archive',
         }),
         expect.objectContaining({ title: 'Camp Nou', eventDate: '1957-09-24' }),
+      ]);
+    });
+
+    it('legends have a period instead of a date: oldest period first', async () => {
+      const res = await api(app).get('/history?category=LEGEND').expect(200);
+      expect(res.body.items).toEqual([
+        expect.objectContaining({ title: 'Kubala', eventDate: null }),
+        expect.objectContaining({ title: 'Cruyff', periodLabel: '1973–1978' }),
       ]);
     });
 

@@ -16,6 +16,7 @@ import {
 } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import type { Prisma } from '@prisma/client';
+import { loadClubHistory } from './club-history.ts';
 import { loadQuizBank } from './quiz-bank.ts';
 
 const prisma = new PrismaClient();
@@ -143,69 +144,16 @@ async function seedContent(adminId: string) {
   );
   await prisma.newsItem.createMany({ data: news });
 
-  await prisma.historyEntry.createMany({
-    data: [
-      {
-        category: HistoryCategory.MILESTONE,
-        title: 'Club founded',
-        periodLabel: '1899',
-        eventDate: new Date('1899-11-29'),
-        description:
-          'Joan Gamper and a group of footballers found FC Barcelona.',
-        source: 'FC Barcelona official history',
-        status: PublishStatus.PUBLISHED,
-        createdById: adminId,
-      },
-      {
-        category: HistoryCategory.MILESTONE,
-        title: 'Camp Nou opens',
-        periodLabel: '1957',
-        eventDate: new Date('1957-09-24'),
-        description: 'The club moves to its new stadium, the Camp Nou.',
-        source: 'FC Barcelona official history',
-        status: PublishStatus.PUBLISHED,
-        createdById: adminId,
-      },
-      {
-        category: HistoryCategory.TROPHY,
-        title: 'First European Cup',
-        periodLabel: '1992',
-        eventDate: new Date('1992-05-20'),
-        description: 'Barça win their first European Cup at Wembley.',
-        source: 'FC Barcelona official history',
-        status: PublishStatus.PUBLISHED,
-        createdById: adminId,
-      },
-      {
-        category: HistoryCategory.TROPHY,
-        title: 'The sextuple',
-        periodLabel: '2009',
-        eventDate: null,
-        description: 'Six trophies in one calendar year.',
-        source: 'FC Barcelona official history',
-        status: PublishStatus.PUBLISHED,
-        createdById: adminId,
-      },
-      {
-        category: HistoryCategory.LEGEND,
-        title: 'Johan Cruyff',
-        periodLabel: '1973–1978, 1988–1996',
-        eventDate: null,
-        description:
-          'Player and later coach who shaped the club’s style of play.',
-        source: 'FC Barcelona official history',
-        status: PublishStatus.PUBLISHED,
-        createdById: adminId,
-      },
-      {
-        category: HistoryCategory.LEGEND,
-        title: 'Draft legend (must be hidden)',
-        description: 'Not published yet.',
-        source: 'FC Barcelona official history',
-        status: PublishStatus.DRAFT,
-        createdById: adminId,
-      },
-    ],
+  // The real club history, plus one draft that must never appear in the app.
+  await loadClubHistory(prisma, adminId);
+  await prisma.historyEntry.create({
+    data: {
+      category: HistoryCategory.LEGEND,
+      title: 'Draft legend (must be hidden)',
+      description: 'Not published yet.',
+      status: PublishStatus.DRAFT,
+      createdById: adminId,
+    },
   });
 
   // Stories: yesterday and today are visible, tomorrow is published but not yet due.

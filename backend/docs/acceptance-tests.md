@@ -11,7 +11,7 @@ Legend: ✅ automated · 🖐 manual · 📱 checked in the Android client (outs
 | FR | Priority | Acceptance criterion (summary) | How it is verified |
 |---|---|---|---|
 | FR-01 | Must | Feed lists published items, newest first, with publisher, date, official label; detail shows text and source | ✅ `content.e2e-spec.ts` › FR-01 news (4 tests) |
-| FR-02 | Must | A category shows only its items; milestones chronological; date/period and source shown | ✅ `content.e2e-spec.ts` › "AC: a category shows only its items…" |
+| FR-02 | Must | A category shows only its items; milestones chronological; date/period and source shown | ✅ `content.e2e-spec.ts` › "AC: a category shows only its items…", "legends have a period instead of a date…" · `club-history.spec.ts` (every entry has a source, valid dates) · `ClubFormatTest` (date or period shown) |
 | FR-03 | Could | Club overview shows name, background, summary | ✅ `content.e2e-spec.ts` › "FR-03 AC" |
 | FR-04 | Must | A filter shows only matches in that state; teams, competition, kickoff, status; final score when supplied | ✅ `match.e2e-spec.ts` › "FR-04 AC", "C-02" · 📱 time-zone label |
 | FR-05 | Must | Details show teams, competition, kickoff, status; a missing score is never 0–0 | ✅ `match.e2e-spec.ts` › "FR-05 AC" |

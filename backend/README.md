@@ -191,6 +191,17 @@ npm run quiz-bank:load
 The questions are recorded as created by `admin@culesverse.local` (`--admin=<email>` for another
 administrator). Until the bank has questions, `GET /quizzes/today` returns 404 and the app hides the quiz.
 
+The History section of the Club tab (FR-02) is empty until its content is loaded. From the same window, once; it
+deletes and changes nothing and skips entries already there (same category and title):
+
+```powershell
+npm run club-history:load -- --dry-run
+npm run club-history:load
+```
+
+The 56 entries and their sources are in `prisma/club-history.ts`. No deploy or migration is needed for them to
+appear in the app.
+
 In production Swagger is off (`/api/docs` returns 404) and plain HTTP is redirected to HTTPS by the
 Container Apps ingress (301).
 

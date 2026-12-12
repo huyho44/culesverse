@@ -241,7 +241,8 @@ export class ClubService {
 
   /**
    * History is short (tens of rows), so it is returned in one response, oldest first.
-   * Entries without a date (e.g. legends) come last.
+   * Entries without a date come last; legends have none, so their period ("1973–1978") puts
+   * them in the order in which they joined the club.
    */
   async listHistory(query: HistoryQueryDto) {
     const rows = await this.prisma.historyEntry.findMany({
@@ -249,6 +250,7 @@ export class ClubService {
       where: { status: PublishStatus.PUBLISHED, category: query.category },
       orderBy: [
         { eventDate: { sort: 'asc', nulls: 'last' } },
+        { periodLabel: { sort: 'asc', nulls: 'last' } },
         { title: 'asc' },
       ],
     });

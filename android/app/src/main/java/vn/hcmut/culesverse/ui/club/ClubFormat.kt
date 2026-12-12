@@ -3,6 +3,7 @@ package vn.hcmut.culesverse.ui.club
 import java.time.LocalDate
 import java.time.Period
 import java.util.Locale
+import vn.hcmut.culesverse.ui.common.formatDate
 
 /**
  * Text for the Club tab (A-11), kept apart from the composables so it can be unit tested
@@ -79,3 +80,10 @@ fun squadLine(appearances: Int?, goals: Int?, assists: Int?): String =
         goals?.takeIf { it > 0 }?.let { "$it G" },
         assists?.takeIf { it > 0 }?.let { "$it A" },
     ).joinToString(" · ").ifEmpty { "No matches yet" }
+
+/** The year in the coloured label of a history entry: "1992", or the first year of "1973–1978". */
+fun historyYear(eventDate: String?, periodLabel: String?): String =
+    eventDate?.take(4) ?: periodLabel?.let { Regex("\\d{4}").find(it)?.value } ?: "—"
+
+/** FR-02 "date or period when supplied": "20 May 1992", else "1973–1978"; null when neither is known. */
+fun historyWhen(eventDate: String?, periodLabel: String?): String? = eventDate?.let { formatDate(it) } ?: periodLabel

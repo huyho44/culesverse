@@ -74,4 +74,14 @@ class ClubFormatTest {
         assertEquals("1 app · 1 G", squadLine(1, 1, 0))
         assertEquals("No matches yet", squadLine(0, 0, 0))
     }
+
+    @Test
+    fun historyShowsTheYearAndTheDateOrPeriod() {
+        assertEquals("1992", historyYear("1992-05-20", "1992"))
+        assertEquals("20 May 1992", historyWhen("1992-05-20", "1992"))
+        assertEquals("1973", historyYear(null, "1973–1978, coach 1988–1996"))
+        assertEquals("1973–1978, coach 1988–1996", historyWhen(null, "1973–1978, coach 1988–1996"))
+        assertEquals("—", historyYear(null, null))
+        assertNull(historyWhen(null, null))
+    }
 }

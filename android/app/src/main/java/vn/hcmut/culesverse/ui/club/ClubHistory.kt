@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -18,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -59,7 +61,9 @@ fun ClubHistory(vm: HistoryViewModel = viewModel { HistoryViewModel(CulesApp.con
                 EmptyState(Icons.Filled.EmojiEvents, "Nothing here yet", "No entries in this category.")
                 return@StateContent
             }
+            // One scroll position per category: a newly opened category starts at its first entry.
             LazyColumn(
+                state = key(category) { rememberLazyListState() },
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -72,9 +76,8 @@ fun ClubHistory(vm: HistoryViewModel = viewModel { HistoryViewModel(CulesApp.con
 @Composable
 private fun HistoryRow(e: HistoryEntry, yearColor: Color) {
     Row {
-        val year = e.eventDate?.take(4) ?: e.periodLabel ?: "—"
         Text(
-            year,
+            historyYear(e.eventDate, e.periodLabel),
             color = Color.White,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.width(64.dp).clip(CircleShape).background(yearColor).padding(vertical = 6.dp),
@@ -83,6 +86,7 @@ private fun HistoryRow(e: HistoryEntry, yearColor: Color) {
         Spacer(Modifier.width(12.dp))
         CardBox(Modifier.weight(1f)) {
             Text(e.title, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            historyWhen(e.eventDate, e.periodLabel)?.let { Text(it, color = yearColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
             e.description?.let { Spacer(Modifier.height(4.dp)); Text(it, color = Muted, fontSize = 13.sp) }
             e.source?.let { Spacer(Modifier.height(4.dp)); Text("Source: $it", color = Muted, fontSize = 11.sp) }
         }
