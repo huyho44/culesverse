@@ -6,6 +6,7 @@ import {
   UgcStatus,
 } from '@prisma/client';
 import { CommentService } from '../community/comment.service.js';
+import { AUTHOR_SELECT } from '../common/author.js';
 import { AppException } from '../common/errors/app.exception.js';
 import { ErrorCode } from '../common/errors/error-codes.js';
 import { decodeCursor, toPage } from '../common/pagination/pagination.js';
@@ -14,22 +15,20 @@ import { ReviewService } from '../venue/review.service.js';
 import { DecisionDto, ReportQueueQueryDto } from './dto/moderation.dto.js';
 import { reportStatusFor, targetOf, toQueueItem } from './moderation.mapper.js';
 
-const AUTHOR = { select: { id: true, displayName: true } } as const;
-
 const QUEUE_SELECT = {
   id: true,
   reason: true,
   note: true,
   status: true,
   createdAt: true,
-  reporter: AUTHOR,
+  reporter: AUTHOR_SELECT,
   comment: {
     select: {
       id: true,
       content: true,
       status: true,
       discussionId: true,
-      user: AUTHOR,
+      user: AUTHOR_SELECT,
     },
   },
   review: {
@@ -39,7 +38,7 @@ const QUEUE_SELECT = {
       rating: true,
       status: true,
       venueId: true,
-      user: AUTHOR,
+      user: AUTHOR_SELECT,
     },
   },
   decision: {

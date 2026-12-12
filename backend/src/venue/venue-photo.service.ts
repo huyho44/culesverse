@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { AppException } from '../common/errors/app.exception.js';
+import { assertPhoto, UploadedPhoto } from '../common/uploads/photo.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { assertPhoto, photoPath, UploadedPhoto } from './venue-photo.js';
+import { photoPath } from './venue-photo.js';
 
 /**
  * Uploaded venue photos (FR-26, change log D-07 / A-15). One photo per venue, stored in

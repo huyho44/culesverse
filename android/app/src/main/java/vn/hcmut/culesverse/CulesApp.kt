@@ -18,6 +18,7 @@ import vn.hcmut.culesverse.data.repository.ContentRepositoryImpl
 import vn.hcmut.culesverse.data.repository.MatchRepositoryImpl
 import vn.hcmut.culesverse.data.repository.ModerationRepositoryImpl
 import vn.hcmut.culesverse.data.repository.PlaceRepositoryImpl
+import vn.hcmut.culesverse.data.repository.ProfileRepositoryImpl
 import vn.hcmut.culesverse.data.repository.SettingsRepositoryImpl
 import vn.hcmut.culesverse.data.repository.VenueRepositoryImpl
 import vn.hcmut.culesverse.domain.repository.AdminRepository
@@ -27,6 +28,7 @@ import vn.hcmut.culesverse.domain.repository.ContentRepository
 import vn.hcmut.culesverse.domain.repository.MatchRepository
 import vn.hcmut.culesverse.domain.repository.ModerationRepository
 import vn.hcmut.culesverse.domain.repository.PlaceRepository
+import vn.hcmut.culesverse.domain.repository.ProfileRepository
 import vn.hcmut.culesverse.domain.repository.SettingsRepository
 import vn.hcmut.culesverse.domain.repository.VenueRepository
 
@@ -38,16 +40,18 @@ class AppContainer(app: Application) {
     private val appScope = CoroutineScope(SupervisorJob())
     private val store = SessionStore(app, appScope)
     private val client = ApiClient(store)
+    private val photos = PhotoReader(app)
     private val cache = CacheDatabase.create(app).cacheDao() // offline copies of news, fixtures, venues
 
     val auth: AuthRepository = AuthRepositoryImpl(client, store)
+    val profile: ProfileRepository = ProfileRepositoryImpl(client, photos)
     val settings: SettingsRepository = SettingsRepositoryImpl(store)
     val content: ContentRepository = ContentRepositoryImpl(client, cache)
     val matches: MatchRepository = MatchRepositoryImpl(client, cache)
     val venues: VenueRepository = VenueRepositoryImpl(client, cache)
     val community: CommunityRepository = CommunityRepositoryImpl(client)
     val moderation: ModerationRepository = ModerationRepositoryImpl(client)
-    val admin: AdminRepository = AdminRepositoryImpl(client, PhotoReader(app))
+    val admin: AdminRepository = AdminRepositoryImpl(client, photos)
     val places: PlaceRepository = PlaceRepositoryImpl(app)
 
     /** Coil with its default settings, plus support for photos stored on our own server. */

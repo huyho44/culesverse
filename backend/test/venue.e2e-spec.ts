@@ -268,4 +268,138 @@ describe('Venue (e2e)', () => {
       expect(res.body).toEqual({ items: [], nextCursor: null });
     });
   });
+
+  describe('A-19: my watch parties, my reviews and the numbers on the Profile tab', () => {
+    it('lists only my parties: upcoming soonest first, then past, with withdrawn ones marked', async () => {
+      const admin = await f.user(UserRole.ADMIN);
+      const [me, someoneElse] = [await f.user(), await f.user()];
+      const venue = await f.venue(admin.id);
+      const match = await f.match();
+      const party = (startsAt: Date, status?: PublishStatus) =>
+        f.watchParty(admin.id, venue.id, match.id, { startsAt, status });
+      const later = await party(hoursFromNow(50));
+      const soon = await party(hoursFromNow(5));
+      const withdrawn = await party(hoursFromNow(20), PublishStatus.WITHDRAWN);
+      const draft = await party(hoursFromNow(30), PublishStatus.DRAFT);
+      const past = await party(hoursFromNow(-30));
+      const recent = await party(hoursFromNow(-3));
+      const notMine = await party(hoursFromNow(6));
+      await f.db.attendance.createMany({
+        data: [
+          ...[later, soon, withdrawn, draft, past, recent].map((p) => ({
+            watchPartyId: p.id,
+            userId: me.id,
+          })),
+          { watchPartyId: notMine.id, userId: someoneElse.id },
+        ],
+      });
+
+      const list = async (query: string) =>
+        (await api(app, me.token).get(`/me/watch-parties${query}`).expect(200))
+          .body;
+      const ids = (page: { items: { id: string }[] }) =>
+        page.items.map((p) => p.id);
+
+      const upcoming = await list('');
+      expect(ids(upcoming)).toEqual([soon.id, withdrawn.id, later.id]);
+      expect(
+        upcoming.items.map((p: { cancelled: boolean }) => p.cancelled),
+      ).toEqual([false, true, false]);
+      expect(upcoming.items[0]).toMatchObject({
+        venue: { id: venue.id, name: venue.name },
+        match: { id: match.id },
+      });
+      expect(upcoming.items[0].venue).not.toHaveProperty('status');
+
+      const first = await list('?limit=2');
+      expect(ids(first)).toEqual([soon.id, withdrawn.id]);
+      const second = await list(`?limit=2&cursor=${first.nextCursor}`);
+      expect(ids(second)).toEqual([later.id]);
+      expect(second.nextCursor).toBeNull();
+
+      const firstPast = await list('?period=PAST&limit=1');
+      expect(ids(firstPast)).toEqual([recent.id]);
+      expect(
+        ids(await list(`?period=PAST&cursor=${firstPast.nextCursor}`)),
+      ).toEqual([past.id]);
+
+      const summary = await api(app, me.token).get('/me/summary').expect(200);
+      expect(summary.body.watchPartyCount).toBe(5); // everything listed, without the draft
+      await api(app, me.token).get('/me/watch-parties?period=SOON').expect(400);
+    });
+
+    it('lists only my reviews, newest first, and tells me when one was hidden', async () => {
+      const admin = await f.user(UserRole.ADMIN);
+      const [me, someoneElse] = [await f.user(), await f.user()];
+      const [shown, hidden, closed] = [
+        await f.venue(admin.id),
+        await f.venue(admin.id),
+        await f.venue(admin.id, 'Hue', PublishStatus.WITHDRAWN),
+      ];
+      const review = (
+        venueId: string,
+        userId: string,
+        hoursAgo: number,
+        status: UgcStatus = UgcStatus.VISIBLE,
+      ) =>
+        f.db.venueReview.create({
+          data: {
+            venueId,
+            userId,
+            rating: 4,
+            status,
+            createdAt: hoursFromNow(-hoursAgo),
+          },
+        });
+      const older = await review(shown.id, me.id, 5);
+      const newer = await review(hidden.id, me.id, 1, UgcStatus.HIDDEN);
+      await review(closed.id, me.id, 2); // its page can no longer be opened
+      await review(shown.id, someoneElse.id, 3);
+
+      const page = async (query: string) =>
+        (await api(app, me.token).get(`/me/reviews${query}`).expect(200)).body;
+      const first = await page('?limit=1');
+      expect(first.items).toEqual([
+        expect.objectContaining({
+          id: newer.id,
+          status: 'HIDDEN',
+          venue: expect.objectContaining({ id: hidden.id }),
+        }),
+      ]);
+      const second = await page(`?limit=1&cursor=${first.nextCursor}`);
+      expect(second).toMatchObject({
+        items: [{ id: older.id, status: 'VISIBLE', rating: 4 }],
+        nextCursor: null,
+      });
+      const summary = await api(app, me.token).get('/me/summary').expect(200);
+      expect(summary.body.reviewCount).toBe(2);
+    });
+
+    it('NFR-06: the waiting work is only told to the role that does it', async () => {
+      const summary = async (role: UserRole) =>
+        (
+          await api(app, (await f.user(role)).token)
+            .get('/me/summary')
+            .expect(200)
+        ).body;
+      expect(await summary(UserRole.USER)).toEqual({
+        watchPartyCount: 0,
+        reviewCount: 0,
+        quizCount: 0,
+        pendingReports: null,
+        newsDrafts: null,
+      });
+      expect(await summary(UserRole.MODERATOR)).toMatchObject({
+        pendingReports: expect.any(Number),
+        newsDrafts: null,
+      });
+      expect(await summary(UserRole.ADMIN)).toMatchObject({
+        pendingReports: null,
+        newsDrafts: expect.any(Number),
+      });
+      for (const path of ['/me/summary', '/me/watch-parties', '/me/reviews']) {
+        await api(app).get(path).expect(401);
+      }
+    });
+  });
 });

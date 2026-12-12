@@ -245,7 +245,7 @@ private class CommentActions(
 @Composable
 private fun CommentItem(c: Comment, isReply: Boolean, actions: CommentActions) {
     Row(Modifier.padding(start = if (isReply) 42.dp else 0.dp, top = 6.dp, bottom = 6.dp)) {
-        Avatar(c.author?.displayName ?: "?")
+        Avatar(c.author?.displayName ?: "?", url = c.author?.avatarUrl)
         Spacer(Modifier.width(12.dp))
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {

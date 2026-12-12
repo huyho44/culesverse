@@ -15,4 +15,7 @@ interface ModerationRepository {
 
     /** [action]: HIDE | DISMISS (contract C-09). */
     suspend fun decide(reportId: String, action: String): Result<DecisionResult>
+
+    /** Removes the profile picture of a user. Moderators only (A-18). */
+    suspend fun removeAvatar(userId: String): Result<Unit>
 }

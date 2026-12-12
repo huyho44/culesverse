@@ -42,6 +42,9 @@ fun formatDate(value: String?, zone: ZoneId = deviceZone()): String {
     return runCatching { LocalDate.parse(value.take(10)).format(pattern("d MMM yyyy")) }.getOrDefault(value)
 }
 
+/** "Dec 2026" */
+fun formatMonth(iso: String?, zone: ZoneId = deviceZone()): String? = parse(iso)?.atZone(zone)?.format(pattern("MMM yyyy"))
+
 /** "12 min ago", "3 h ago", "2 d ago", then the date. */
 fun formatRelative(iso: String?): String {
     val t = parse(iso) ?: return "Date unavailable"

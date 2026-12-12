@@ -25,7 +25,7 @@ Legend: ✅ automated · 🖐 manual · 📱 checked in the Android client (outs
 | FR-13 | Must | Count visible to all; register once (repeat does not increase); cancel decreases; attendees never listed | ✅ `venue.e2e-spec.ts` › FR-13 (3 tests) + "C-05: PARTY_STARTED" |
 | FR-14 | Must | Valid review appears; second submission edits instead; empty state; hidden reviews excluded from list and average | ✅ `venue.e2e-spec.ts` › FR-14 (6 tests) · ✅ `moderation.e2e-spec.ts` › "UF-08" |
 | FR-15 | Must | Register, sign in, sign out | ✅ `identity.e2e-spec.ts` (7 tests: register, duplicate, C-01, same error, rotation, logout, lockout) |
-| FR-16 | Should | View and edit own profile only | ✅ `identity.e2e-spec.ts` › "FR-16 AC" |
+| FR-16 | Should | View and edit own profile only | ✅ `identity.e2e-spec.ts` › "FR-16" (2 tests) and "FR-16 / A-18: profile picture" (3 tests) · ✅ `venue.e2e-spec.ts` › "A-19" (3 tests: own watch parties, own reviews, counters) |
 | FR-17 | Should | Visible comments with author name and time; empty state | ✅ `community.e2e-spec.ts` › "FR-17 AC" |
 | FR-18 | Should | Valid submission creates one comment; whitespace rejected; a retry creates at most one | ✅ `community.e2e-spec.ts` › "FR-18 AC" (2 tests) + closed discussion |
 | FR-19 | Could | Reply under parent; edit own; delete removes text; others' comments denied | ✅ `community.e2e-spec.ts` › FR-19 (3 tests) |
@@ -33,7 +33,7 @@ Legend: ✅ automated · 🖐 manual · 📱 checked in the Android client (outs
 | FR-21 | Should | One vote per poll, repeat does not change totals; results after voting; closed poll shows results, no votes | ✅ `community.e2e-spec.ts` › FR-21 (2 tests) · ✅ "D-06 polls opened by the community job" (3 tests) · ✅ unit `auto-poll-rules.spec.ts` |
 | FR-22 | Should | Story readable; registered user submits today's quiz (A-13) and sees score and explanations | ✅ `content.e2e-spec.ts` › "FR-22 daily story and daily quiz" (6 tests) · ✅ unit `quiz-grading.spec.ts`, `daily-quiz-rules.spec.ts` · 📱 `CommunityFeedTest` |
 | FR-23 | Must | Report recorded with reason, enters the queue, receipt confirmed | ✅ `moderation.e2e-spec.ts` › "FR-23 AC" |
-| FR-24 | Must | Queue shows content, reason, status; decision resolves; hidden content not public; members denied, state unchanged | ✅ `moderation.e2e-spec.ts` › FR-24 (3 tests) |
+| FR-24 | Must | Queue shows content, reason, status; decision resolves; hidden content not public; members denied, state unchanged | ✅ `moderation.e2e-spec.ts` › FR-24 (4 tests, one about removing a picture) |
 | FR-25 | Must | Publish with title and source; match content references an existing match; withdraw removes; official label | ✅ `admin.e2e-spec.ts` › FR-25 (4 tests) |
 | FR-26 | Must | Venue with name, city, address; party references existing match and venue; withdraw removes; registered users see "cancelled" | ✅ `admin.e2e-spec.ts` › FR-26 (5 tests, incl. photo upload A-15) · ✅ unit `venue-photo.spec.ts` · ✅ Android unit `VenueFormTest`, `ServerImageUrlTest` · 📱 position found from the address, photo from the gallery |
 | FR-27 | Should | Poll with ≥ 2 options, open and close keeping results; quiz questions managed in the bank (A-13); question without exactly one correct answer rejected | ✅ `admin.e2e-spec.ts` › FR-27 (2 tests) · ✅ unit `admin-poll-rules.spec.ts`, `daily-quiz-rules.spec.ts` |

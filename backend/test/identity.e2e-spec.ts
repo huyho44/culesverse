@@ -4,10 +4,12 @@ import { Factory } from './support/factory.js';
 /** FR-15 (register, sign in, sign out), FR-16 (profile), NFR-06 (access control). */
 describe('Identity (e2e)', () => {
   let app: TestApp;
+  let f: Factory;
 
   beforeAll(async () => {
     app = await createTestApp();
     await resetDatabase(app);
+    f = new Factory(app);
   });
   afterAll(() => app.close());
 
@@ -115,7 +117,7 @@ describe('Identity (e2e)', () => {
   });
 
   it('FR-16: reads and edits only the signed-in user profile', async () => {
-    const user = await new Factory(app).user();
+    const user = await f.user();
     await api(app).get('/me').expect(401);
 
     const res = await api(app, user.token)
@@ -130,6 +132,92 @@ describe('Identity (e2e)', () => {
 
     // A role in the body is not a profile field: rejected, nothing changes (NFR-06)
     await api(app, user.token).patch('/me').send({ role: 'ADMIN' }).expect(400);
+  });
+
+  it('FR-16: an empty city removes it', async () => {
+    const user = await f.user();
+    await api(app, user.token).patch('/me').send({ city: 'Hue' }).expect(200);
+    const res = await api(app, user.token)
+      .patch('/me')
+      .send({ city: ' ' })
+      .expect(200);
+    expect(res.body).toMatchObject({
+      city: null,
+      displayName: user.displayName,
+    });
+  });
+
+  describe('FR-16 / A-18: profile picture', () => {
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+
+    it('is uploaded, shown next to comments, replaced and removed', async () => {
+      const user = await f.user();
+      const { discussionId } = await f.match();
+      await f.comment(discussionId, user.id, 'Hello');
+      const authorPicture = async () =>
+        (await api(app).get(`/discussions/${discussionId}/comments`)).body
+          .items[0].author.avatarUrl;
+      expect(await authorPicture()).toBeNull();
+
+      const saved = await api(app, user.token)
+        .put('/me/avatar')
+        .attach('photo', jpeg, 'me.jpg')
+        .expect(200);
+      expect(saved.body).toMatchObject({
+        id: user.id,
+        avatarUrl: expect.stringContaining(`/users/${user.id}/avatar?v=`),
+      });
+      expect(JSON.stringify(saved.body)).not.toContain('password');
+      expect(await authorPicture()).toBe(saved.body.avatarUrl);
+
+      // A guest can load it; the type comes from the content, whatever the file is called
+      const picture = await api(app)
+        .get(saved.body.avatarUrl.replace('/api/v1', ''))
+        .expect(200)
+        .expect('Content-Type', 'image/jpeg')
+        .expect('X-Content-Type-Options', 'nosniff');
+      expect(picture.body).toEqual(jpeg);
+
+      const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 5]);
+      await api(app, user.token)
+        .put('/me/avatar')
+        .attach('photo', png, 'me.jpg')
+        .expect(200);
+      await api(app)
+        .get(`/users/${user.id}/avatar`)
+        .expect(200)
+        .expect('Content-Type', 'image/png');
+
+      await api(app, user.token).delete('/me/avatar').expect(204);
+      await api(app, user.token).delete('/me/avatar').expect(204);
+      await api(app).get(`/users/${user.id}/avatar`).expect(404);
+      expect(await authorPicture()).toBeNull();
+    });
+
+    it('is refused when it is missing, not a picture, too large, or sent by a guest', async () => {
+      const user = await f.user();
+      const put = () => api(app, user.token).put('/me/avatar');
+      await put().expect(400);
+      const html = await put()
+        .attach('photo', Buffer.from('<script>'), 'me.jpg')
+        .expect(400);
+      expect(html.body.error.details).toEqual([
+        { field: 'photo', issue: 'UNSUPPORTED_TYPE' },
+      ]);
+      const large = Buffer.concat([jpeg, Buffer.alloc(512 * 1024)]);
+      await put().attach('photo', large, 'me.jpg').expect(413);
+      await api(app).put('/me/avatar').expect(401);
+      const me = await api(app, user.token).get('/me').expect(200);
+      expect(me.body.avatarUrl).toBeNull();
+    });
+
+    it('cannot be set to a link on another server', async () => {
+      const user = await f.user();
+      await api(app, user.token)
+        .patch('/me')
+        .send({ avatarUrl: 'https://example.com/track.png' })
+        .expect(400);
+    });
   });
 
   it('Section 5.2.2: an invalid token gets 401 in the single error format', async () => {

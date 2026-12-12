@@ -16,8 +16,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class Page<T>(val items: List<T> = emptyList(), val nextCursor: String? = null)
 
+/** [avatarUrl]: a path on our server, or null when the user has no picture (A-18). */
 @Serializable
-data class Author(val id: String, val displayName: String)
+data class Author(val id: String, val displayName: String, val avatarUrl: String? = null)
 
 // ---------- Identity ----------
 
@@ -30,6 +31,16 @@ data class UserProfile(
     val city: String? = null,
     val role: String,
     val createdAt: String,
+)
+
+/** GET /me/summary (A-19). The last two are null for a role that does not do that work. */
+@Serializable
+data class ProfileSummary(
+    val watchPartyCount: Int = 0,
+    val reviewCount: Int = 0,
+    val quizCount: Int = 0,
+    val pendingReports: Int? = null, // moderators
+    val newsDrafts: Int? = null, // administrators
 )
 
 // ---------- Content ----------
@@ -436,6 +447,17 @@ data class MyReview(
     val content: String? = null,
     val status: String,
     val createdAt: String,
+)
+
+/** One of the user's own reviews on the Profile tab (A-19). status: VISIBLE, or HIDDEN by a moderator. */
+@Serializable
+data class MyVenueReview(
+    val id: String,
+    val rating: Int,
+    val content: String? = null,
+    val status: String,
+    val createdAt: String,
+    val venue: PartyVenue,
 )
 
 /** How many visible reviews gave this many stars (A-14). */

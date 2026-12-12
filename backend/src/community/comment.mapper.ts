@@ -1,4 +1,5 @@
 import { UgcStatus } from '@prisma/client';
+import type { Author } from '../common/author.js';
 
 /** Pure helpers for comments, unit tested in comment.mapper.spec.ts. */
 
@@ -10,7 +11,7 @@ export interface CommentRow {
   status: UgcStatus;
   createdAt: Date;
   updatedAt: Date;
-  user: { id: string; displayName: string };
+  user: Author;
 }
 
 /**

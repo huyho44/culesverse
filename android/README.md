@@ -21,7 +21,7 @@ Jetpack Compose client of the CulesVerse API. The UI follows the Figma file "Cul
 4. Create an emulator (Device Manager), then press **Run**.
 
 The emulator reaches the computer at `http://10.0.2.2:3000/api/v1/` (the default).
-On a real phone (same Wi-Fi), open **Profile → Server settings** and enter `http://<laptop IP>:3000/api/v1/`.
+On a real phone (same Wi-Fi), open **Profile → Server settings** (debug builds only) and enter `http://<laptop IP>:3000/api/v1/`.
 Debug builds allow plain HTTP for this; release builds do not.
 
 Android 17 blocks apps that target API 37 from the local network (10.0.2.2 or a LAN IP), so debug builds
@@ -77,7 +77,8 @@ data/                  how the repositories are implemented
   repository/          *RepositoryImpl: build requests, call CulesApi, map errors (ApiCall.kt),
                        save/read the offline copies (CacheSupport.kt)
   ApiClient.kt         Retrofit setup, token refresh, error parsing
-  SessionStore.kt      session (encrypted) + server address (DataStore)
+  Photos.kt            shrinks a picked photo before the upload (venue photo, square profile picture)
+  SessionStore.kt      session (encrypted) + server address, debug builds only (DataStore)
   KeystoreCipher.kt    AES-GCM with a key that stays in the Android Keystore (NFR-05)
 CulesApp.kt            AppContainer: creates the data objects (private) and exposes the repositories
 ui/

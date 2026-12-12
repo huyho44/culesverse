@@ -52,6 +52,7 @@ import vn.hcmut.culesverse.ui.LocalNav
 import vn.hcmut.culesverse.ui.Routes
 import vn.hcmut.culesverse.ui.common.BlueButton
 import vn.hcmut.culesverse.ui.common.CardBox
+import vn.hcmut.culesverse.ui.common.Avatar
 import vn.hcmut.culesverse.ui.common.LightButton
 import vn.hcmut.culesverse.ui.common.LoadViewModel
 import vn.hcmut.culesverse.ui.common.NewsImage
@@ -195,6 +196,8 @@ private fun ScreeningRow(s: Screening, onClick: () -> Unit) {
 private fun ReviewRow(r: Review, onReport: () -> Unit) {
     Column(Modifier.padding(top = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Avatar(r.author.displayName, size = 32.dp, url = r.author.avatarUrl)
+            Spacer(Modifier.width(10.dp))
             Text(r.author.displayName, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Rating(r.rating.toDouble(), 0, showCount = false)
             IconButton(onClick = onReport) { Icon(Icons.Filled.Flag, "Report", tint = Muted) }

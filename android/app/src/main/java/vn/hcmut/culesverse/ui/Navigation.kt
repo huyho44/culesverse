@@ -54,6 +54,8 @@ import vn.hcmut.culesverse.ui.news.NewsDetailScreen
 import vn.hcmut.culesverse.ui.news.NewsScreen
 import vn.hcmut.culesverse.ui.news.StoryScreen
 import vn.hcmut.culesverse.ui.profile.ModerationScreen
+import vn.hcmut.culesverse.ui.profile.MyReviewsScreen
+import vn.hcmut.culesverse.ui.profile.MyWatchPartiesScreen
 import vn.hcmut.culesverse.ui.profile.ProfileScreen
 import vn.hcmut.culesverse.ui.profile.SignInScreen
 import vn.hcmut.culesverse.ui.theme.Gold
@@ -75,6 +77,8 @@ object Routes {
     const val COMMUNITY = "community"
     const val PROFILE = "profile"
     const val SIGN_IN = "sign-in"
+    const val MY_WATCH_PARTIES = "profile/watch-parties"
+    const val MY_REVIEWS = "profile/reviews"
     const val MODERATION = "moderation"
     const val ADMIN_NEWS = "admin-news"
     const val ADMIN_VENUES = "admin-venues"
@@ -172,6 +176,8 @@ fun CulesNavHost() {
                 composable(Routes.COMMUNITY) { CommunityScreen() }
                 composable(Routes.PROFILE) { ProfileScreen() }
                 composable(Routes.SIGN_IN) { SignInScreen() }
+                composable(Routes.MY_WATCH_PARTIES) { MyWatchPartiesScreen() }
+                composable(Routes.MY_REVIEWS) { MyReviewsScreen() }
                 composable(Routes.MODERATION) { ModerationScreen() }
                 composable(Routes.ADMIN_NEWS) { AdminNewsScreen() }
                 composable(Routes.ADMIN_VENUES) { AdminVenuesScreen() }

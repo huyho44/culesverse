@@ -142,4 +142,39 @@ describe('Moderation (e2e)', () => {
       target: { status: 'VISIBLE' },
     });
   });
+
+  it('FR-24 / A-18: a moderator sees and removes an offensive picture; nobody else can', async () => {
+    const author = await f.user();
+    const saved = await api(app, author.token)
+      .put('/me/avatar')
+      .attach('photo', Buffer.from([0xff, 0xd8, 0xff]), 'me.jpg')
+      .expect(200);
+    const comment = await f.comment(discussionId, author.id, 'Nice goal');
+    await report(reporter.token, 'COMMENT', comment.id).expect(201);
+
+    const queue = await api(app, moderator.token)
+      .get('/moderation/reports?limit=50')
+      .expect(200);
+    const item = queue.body.items.find(
+      (i: { target: { id: string } }) => i.target.id === comment.id,
+    );
+    expect(item.target.author.avatarUrl).toBe(saved.body.avatarUrl);
+
+    const remove = (token?: string) =>
+      api(app, token).delete(`/moderation/users/${author.id}/avatar`);
+    const admin = await f.user(UserRole.ADMIN);
+    await remove().expect(401);
+    await remove(reporter.token).expect(403);
+    await remove(admin.token).expect(403);
+    await api(app).get(`/users/${author.id}/avatar`).expect(200);
+
+    await remove(moderator.token).expect(204);
+    await api(app).get(`/users/${author.id}/avatar`).expect(404);
+    const me = await api(app, author.token).get('/me').expect(200);
+    expect(me.body.avatarUrl).toBeNull();
+
+    await api(app, moderator.token)
+      .delete('/moderation/users/00000000-0000-4000-8000-000000000000/avatar')
+      .expect(404);
+  });
 });

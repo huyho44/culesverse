@@ -32,6 +32,13 @@ class FormatTest {
     }
 
     @Test
+    fun monthOfJoiningFollowsTheDeviceZone() {
+        assertEquals("Jan 2027", formatMonth("2026-12-31T20:00:00Z", hcm))
+        assertEquals("Dec 2026", formatMonth("2026-12-31T20:00:00Z", madrid))
+        assertEquals(null, formatMonth(null, hcm))
+    }
+
+    @Test
     fun missingOrInvalidValuesHaveAnExplicitUnavailableState() {
         assertEquals("Date unavailable", formatDateTime(null, hcm))
         assertEquals("Time unavailable", formatTimeWithZone("not a date", hcm))

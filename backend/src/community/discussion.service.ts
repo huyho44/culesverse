@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DiscussionType, MatchStatus, Prisma, UgcStatus } from '@prisma/client';
+import { AUTHOR_SELECT } from '../common/author.js';
 import { AppException } from '../common/errors/app.exception.js';
 import {
   decodeCursor,
@@ -31,7 +32,7 @@ export const COMMENT_SELECT = {
   status: true,
   createdAt: true,
   updatedAt: true,
-  user: { select: { id: true, displayName: true } },
+  user: AUTHOR_SELECT,
 } satisfies Prisma.CommentSelect;
 
 /** Cursor of the comment list: createdAt (ISO string) and id. */

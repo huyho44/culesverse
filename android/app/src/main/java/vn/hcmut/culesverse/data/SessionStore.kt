@@ -23,6 +23,14 @@ import vn.hcmut.culesverse.domain.model.Session
 
 private val Context.dataStore by preferencesDataStore(name = "session")
 
+/**
+ * The server to use when the app starts. Only debug builds can change it (Profile → Server settings).
+ * A release build always talks to the deployed server, also when an older version saved another
+ * address: a fake server would otherwise receive the email, password and tokens (NFR-05).
+ */
+internal fun startBaseUrl(saved: String?, default: String, debug: Boolean): String =
+    if (debug && saved != null) saved else default
+
 /** What is encrypted and written to disk: the whole session as one JSON text (report 5.1.4). */
 @Serializable
 private data class StoredSession(
@@ -76,7 +84,7 @@ class SessionStore(
         // Read once at start-up, before the first request (a few bytes, fast enough to block on).
         runBlocking {
             val p = context.dataStore.data.first()
-            p[Keys.baseUrl]?.let { _baseUrl.value = it }
+            _baseUrl.value = startBaseUrl(saved = p[Keys.baseUrl], default = BuildConfig.DEFAULT_BASE_URL, debug = BuildConfig.DEBUG)
             _session.value = p[Keys.session]?.let(::decode) ?: legacySession(p)
         }
         // Re-write: encrypts a session found in the old plain format and deletes those keys;

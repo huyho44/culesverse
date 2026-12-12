@@ -26,7 +26,8 @@ import {
   UpdateVenueDto,
   UpdateWatchPartyDto,
 } from './dto/admin-venue.dto.js';
-import { MAX_PHOTO_BYTES, type UploadedPhoto } from './venue-photo.js';
+import type { UploadedPhoto } from '../common/uploads/photo.js';
+import { MAX_PHOTO_BYTES } from './venue-photo.js';
 import { VenuePhotoService } from './venue-photo.service.js';
 
 /** Administration of venues and watch parties (FR-26). Administrators only (NFR-06). */

@@ -33,6 +33,23 @@ interface CulesApi {
     @PATCH("me")
     suspend fun updateMe(@Body body: UpdateProfileRequest): UserProfile
 
+    // Profile tab (design-changes.md A-18, A-19)
+    @GET("me/summary")
+    suspend fun profileSummary(): ProfileSummary
+
+    @Multipart
+    @PUT("me/avatar")
+    suspend fun uploadAvatar(@Part photo: MultipartBody.Part): UserProfile
+
+    @DELETE("me/avatar")
+    suspend fun removeAvatar(): Response<Unit>
+
+    @GET("me/watch-parties")
+    suspend fun myWatchParties(@Query("period") period: String, @Query("cursor") cursor: String? = null): Page<WatchParty>
+
+    @GET("me/reviews")
+    suspend fun myReviews(@Query("cursor") cursor: String? = null): Page<MyVenueReview>
+
     // ----- Content (FR-01..03, FR-22) -----
     @GET("news")
     suspend fun news(@Query("cursor") cursor: String? = null, @Query("limit") limit: Int = 20): Page<NewsItem>
@@ -167,6 +184,9 @@ interface CulesApi {
 
     @GET("moderation/reports")
     suspend fun reportQueue(@Query("status") status: String = "PENDING", @Query("cursor") cursor: String? = null): Page<QueuedReport>
+
+    @DELETE("moderation/users/{id}/avatar")
+    suspend fun removeUserAvatar(@Path("id") userId: String): Response<Unit>
 
     @POST("moderation/reports/{id}/decision")
     suspend fun decide(@Path("id") reportId: String, @Body body: DecisionRequest): DecisionResult

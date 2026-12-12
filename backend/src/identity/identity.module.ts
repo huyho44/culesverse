@@ -6,10 +6,13 @@ import { JwtAuthGuard } from '../common/auth/jwt-auth.guard.js';
 import { RolesGuard } from '../common/auth/roles.guard.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { AvatarService } from './avatar.service.js';
 import { LoginAttemptsService } from './login-attempts.service.js';
 import { MeController } from './me.controller.js';
+import { ProfileSummaryService } from './profile-summary.service.js';
 import { ProfileService } from './profile.service.js';
 import { TokenService } from './token.service.js';
+import { UserAvatarController } from './user-avatar.controller.js';
 
 @Module({
   imports: [
@@ -22,16 +25,20 @@ import { TokenService } from './token.service.js';
       }),
     }),
   ],
-  controllers: [AuthController, MeController],
+  controllers: [AuthController, MeController, UserAvatarController],
   providers: [
     AuthService,
     TokenService,
     ProfileService,
+    ProfileSummaryService,
+    AvatarService,
     LoginAttemptsService,
     // Global guards, in this order, for EVERY route of the application:
     // 1. who are you? (token)   2. are you allowed? (role)
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
+  // The Moderation module removes offensive pictures through AvatarService.
+  exports: [AvatarService],
 })
 export class IdentityModule {}

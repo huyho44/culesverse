@@ -138,7 +138,9 @@ private fun SignInForm(onDone: () -> Unit, vm: SignInViewModel = viewModel { Sig
                 }
             }
         }
-        Text("Server settings", color = Muted, fontSize = 12.sp, modifier = Modifier.clickable { showServer = true }.padding(12.dp))
+        if (BuildConfig.DEBUG) {
+            Text("Server settings", color = Muted, fontSize = 12.sp, modifier = Modifier.clickable { showServer = true }.padding(12.dp))
+        }
     }
     if (showServer) ServerDialog { showServer = false }
 }

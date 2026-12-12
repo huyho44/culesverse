@@ -42,7 +42,7 @@ data class SessionResponse(
 )
 
 @Serializable
-data class UpdateProfileRequest(val displayName: String? = null, val city: String? = null)
+data class UpdateProfileRequest(val displayName: String, val city: String)
 
 // ---------- Content ----------
 

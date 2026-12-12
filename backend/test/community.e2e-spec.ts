@@ -45,7 +45,7 @@ describe('Community (e2e)', () => {
       expect(res.body.items).toEqual([
         expect.objectContaining({
           content: 'Visible comment',
-          author: { id: author.id, displayName: 'CuleHCM' },
+          author: { id: author.id, displayName: 'CuleHCM', avatarUrl: null },
           createdAt: expect.any(String),
         }),
       ]);

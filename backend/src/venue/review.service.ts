@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, PublishStatus, UgcStatus } from '@prisma/client';
+import { AUTHOR_SELECT } from '../common/author.js';
 import { AppException } from '../common/errors/app.exception.js';
 import { ErrorCode } from '../common/errors/error-codes.js';
 import { isUniqueViolation } from '../common/errors/prisma-errors.js';
@@ -14,7 +15,7 @@ const REVIEW_SELECT = {
   rating: true,
   content: true,
   createdAt: true,
-  user: { select: { id: true, displayName: true } },
+  user: AUTHOR_SELECT,
 } satisfies Prisma.VenueReviewSelect;
 
 type ReviewRow = Prisma.VenueReviewGetPayload<{ select: typeof REVIEW_SELECT }>;

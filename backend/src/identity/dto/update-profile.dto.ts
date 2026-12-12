@@ -1,10 +1,15 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, IsUrl, Length, MaxLength } from 'class-validator';
+import { IsOptional, IsString, Length, MaxLength } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
-/** PATCH /me – every field is optional; only the fields sent are changed (FR-16). */
+const emptyToNull = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() || null : value);
+
+/**
+ * PATCH /me – every field is optional; only the fields sent are changed (FR-16).
+ * The picture is not here: it is uploaded with PUT /me/avatar, so no link to another server is stored.
+ */
 export class UpdateProfileDto {
   @ApiPropertyOptional({ example: 'CuleHCM', minLength: 2, maxLength: 50 })
   @IsOptional()
@@ -13,15 +18,11 @@ export class UpdateProfileDto {
   @Length(2, 50)
   displayName?: string;
 
-  @ApiPropertyOptional({ example: 'https://example.com/avatar.png' })
-  @IsOptional()
-  @IsUrl({ protocols: ['https'], require_protocol: true })
-  avatarUrl?: string;
-
+  /** An empty text removes the city. */
   @ApiPropertyOptional({ example: 'Ho Chi Minh City' })
   @IsOptional()
-  @Transform(trim)
+  @Transform(emptyToNull)
   @IsString()
   @MaxLength(100)
-  city?: string;
+  city?: string | null;
 }

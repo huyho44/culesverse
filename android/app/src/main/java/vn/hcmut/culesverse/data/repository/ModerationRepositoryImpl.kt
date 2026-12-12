@@ -19,4 +19,7 @@ class ModerationRepositoryImpl(private val client: ApiClient) : ModerationReposi
 
     override suspend fun decide(reportId: String, action: String): Result<DecisionResult> =
         apiCall { client.api.decide(reportId, DecisionRequest(action)) }
+
+    override suspend fun removeAvatar(userId: String): Result<Unit> =
+        apiCall { client.api.removeUserAvatar(userId).orThrow() }
 }

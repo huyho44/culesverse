@@ -58,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -69,6 +70,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import coil3.compose.AsyncImage
 import vn.hcmut.culesverse.domain.model.ApiError
 import vn.hcmut.culesverse.domain.model.Team
 import vn.hcmut.culesverse.ui.theme.Blue
@@ -428,11 +430,16 @@ fun Stripes(modifier: Modifier, count: Int = 8) {
     }
 }
 
-/** Circle with the first letter of a name (comments, profile). */
+/**
+ * A user's picture in a circle (comments, reviews, profile). The first letter of the name sits
+ * underneath: it shows when there is no picture, while it loads, and when it cannot be loaded.
+ * Decorative, because the name is always next to it.
+ */
 @Composable
-fun Avatar(name: String, size: Dp = 36.dp, background: Color = Card, color: Color = Blue) {
+fun Avatar(name: String, size: Dp = 36.dp, background: Color = Card, color: Color = Blue, url: String? = null) {
     Box(Modifier.size(size).clip(CircleShape).background(background), contentAlignment = Alignment.Center) {
         Text(name.take(1).uppercase(), color = color, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.4f).sp)
+        if (url != null) AsyncImage(url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
     }
 }
 
@@ -518,6 +525,10 @@ fun ReportDialog(onDismiss: () -> Unit, onSubmit: (reason: String, note: String?
                     onValueChange = { if (it.length <= 500) note = it },
                     label = { Text("Note (optional)") },
                     modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    "If the problem is this person's photo, say so in the note.",
+                    color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp),
                 )
             }
         },

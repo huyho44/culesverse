@@ -23,6 +23,11 @@ import java.util.concurrent.TimeUnit
 /** NFR-03: a request that takes longer than this fails, so the screen can offer Retry. */
 const val REQUEST_TIMEOUT_S = 8L
 
+/** Only debug builds can change the server address, so only they mention it. */
+private val NETWORK_HINT =
+    if (BuildConfig.DEBUG) "Check the server address in Profile → Server settings."
+    else "Check your internet connection and try again."
+
 val AppJson = Json {
     ignoreUnknownKeys = true // the backend may add fields (design-changes.md A-xx) without breaking the app
     coerceInputValues = true
@@ -45,7 +50,7 @@ fun Throwable.toApiError(): ApiError = when (this) {
     }
     // NFR-03: no answer within REQUEST_TIMEOUT_S (OkHttp throws InterruptedIOException "timeout")
     is InterruptedIOException -> ApiError("TIMEOUT", "The server did not answer within $REQUEST_TIMEOUT_S seconds.")
-    is IOException -> ApiError("NETWORK", "Cannot reach the server. Check the server address in Profile → Server settings.")
+    is IOException -> ApiError("NETWORK", "Cannot reach the server. $NETWORK_HINT")
     else -> ApiError("UNKNOWN", message ?: toString())
 }
 

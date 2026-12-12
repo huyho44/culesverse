@@ -228,7 +228,7 @@ src/
   app.module.ts, app.setup.ts, main.ts   root module; prefix, validation, error format (shared with tests)
   common/        auth guards & decorators, errors, pagination, validation, admin helpers
   config/        environment validation (the server refuses to start with a bad .env)
-  identity/      register, login, refresh, logout, profile                  FR-15, FR-16
+  identity/      register, login, refresh, logout, profile, picture         FR-15, FR-16
   content/       news, history, club, daily stories (+ admin)                FR-01..03, FR-22, FR-25, FR-27
   match/         fixtures, match centre, standings, highlights (+ admin)     FR-04..09, FR-25
     sync/        FootballProvider, API-Football adapter, scheduled sync      Phase 7

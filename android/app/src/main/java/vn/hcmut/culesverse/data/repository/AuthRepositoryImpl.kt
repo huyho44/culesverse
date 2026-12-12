@@ -6,9 +6,7 @@ import vn.hcmut.culesverse.data.SessionStore
 import vn.hcmut.culesverse.data.remote.LoginRequest
 import vn.hcmut.culesverse.data.remote.RefreshRequest
 import vn.hcmut.culesverse.data.remote.RegisterRequest
-import vn.hcmut.culesverse.data.remote.UpdateProfileRequest
 import vn.hcmut.culesverse.domain.model.Session
-import vn.hcmut.culesverse.domain.model.UserProfile
 import vn.hcmut.culesverse.domain.repository.AuthRepository
 
 class AuthRepositoryImpl(private val client: ApiClient, private val store: SessionStore) : AuthRepository {
@@ -30,7 +28,4 @@ class AuthRepositoryImpl(private val client: ApiClient, private val store: Sessi
         apiCall { client.api.logout(RefreshRequest(current.refreshToken)).orThrow() } // result ignored on purpose
         store.clear()
     }
-
-    override suspend fun updateProfile(displayName: String?, city: String?): Result<UserProfile> =
-        apiCall { client.api.updateMe(UpdateProfileRequest(displayName, city)) }
 }

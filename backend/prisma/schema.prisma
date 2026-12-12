@@ -195,8 +195,24 @@ model User {
   quizBank       QuizBankQuestion[]
   reports        Report[]             @relation("ReportReporter")
   decisions      ModerationDecision[] @relation("DecisionModerator")
+  avatar         UserAvatar?
 
   @@map("users")
+}
+
+/**
+ * The profile picture a user uploaded (change log D-08). In its own table, so queries on users
+ * never read the picture; users.avatar_url holds its address.
+ */
+model UserAvatar {
+  userId    String   @id @map("user_id") @db.Uuid
+  mimeType  String   @map("mime_type") @db.VarChar(50)
+  data      Bytes
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_avatars")
 }
 
 model RefreshToken {

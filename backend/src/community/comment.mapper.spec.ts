@@ -10,7 +10,7 @@ const row = (overrides: Partial<CommentRow> = {}): CommentRow => ({
   status: UgcStatus.VISIBLE,
   createdAt: posted,
   updatedAt: posted,
-  user: { id: 'u1', displayName: 'CuleHCM' },
+  user: { id: 'u1', displayName: 'CuleHCM', avatarUrl: null },
   ...overrides,
 });
 
@@ -21,7 +21,7 @@ describe('toCommentDto (C-07)', () => {
       discussionId: 'd1',
       parentId: null,
       status: UgcStatus.VISIBLE,
-      author: { id: 'u1', displayName: 'CuleHCM' },
+      author: { id: 'u1', displayName: 'CuleHCM', avatarUrl: null },
       content: 'What a second half tonight!',
       createdAt: posted,
       editedAt: null,

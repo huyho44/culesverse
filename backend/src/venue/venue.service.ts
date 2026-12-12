@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, PublishStatus, UgcStatus } from '@prisma/client';
+import { AUTHOR_SELECT } from '../common/author.js';
 import { AppException } from '../common/errors/app.exception.js';
 import {
   decodeCursor,
@@ -224,7 +225,7 @@ export class VenueService {
         rating: true,
         content: true,
         createdAt: true,
-        user: { select: { id: true, displayName: true } },
+        user: AUTHOR_SELECT,
       },
     });
 

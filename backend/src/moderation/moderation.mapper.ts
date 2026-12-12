@@ -4,6 +4,7 @@ import {
   ReportStatus,
   UgcStatus,
 } from '@prisma/client';
+import type { Author } from '../common/author.js';
 import type { ReportTargetType } from './dto/moderation.dto.js';
 
 /** Pure helpers for moderation, unit tested in moderation.mapper.spec.ts. */
@@ -23,11 +24,6 @@ export function targetOf(report: {
   if (report.commentId) return { type: 'COMMENT', id: report.commentId };
   if (report.reviewId) return { type: 'REVIEW', id: report.reviewId };
   throw new Error('Report without a target'); // impossible while the CHECK constraint holds
-}
-
-export interface Author {
-  id: string;
-  displayName: string;
 }
 
 export interface QueueRow {
