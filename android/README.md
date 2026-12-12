@@ -46,6 +46,12 @@ Signed APK, either way:
   release.keyPassword=...
   ```
 
+Raise `versionCode` and `versionName` in `app/build.gradle.kts` before each release.
+
+If a build fails with `jlink executable ...redhat.java...jlink.exe does not exist`, Gradle is running on the Java of
+a VS Code extension. `gradle/gradle-daemon-jvm.properties` prevents this by accepting only Android Studio's Java
+(JetBrains 25). On a computer without it, the first build downloads it (about 600 MB).
+
 Keep the keystore and its passwords outside Git; the same keystore must sign every later version,
 otherwise phones refuse the update. The release and debug builds are signed differently, so uninstall one
 before installing the other. Installers are shared through GitHub Releases, not committed.
