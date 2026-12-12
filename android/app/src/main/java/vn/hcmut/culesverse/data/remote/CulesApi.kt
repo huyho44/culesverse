@@ -123,6 +123,7 @@ interface CulesApi {
         @Query("matchId") matchId: String? = null,
         @Query("city") city: String? = null,
         @Query("cursor") cursor: String? = null,
+        @Query("limit") limit: Int = 50,
     ): Page<WatchParty>
 
     @GET("watch-parties/{id}")
@@ -190,7 +191,10 @@ interface CulesApi {
     suspend fun adminVenues(@Query("status") status: String? = null, @Query("limit") limit: Int = 50): Page<AdminVenue>
 
     @POST("admin/venues")
-    suspend fun createVenue(@Body body: CreateVenueRequest): AdminVenue
+    suspend fun createVenue(@Body body: VenueRequest): AdminVenue
+
+    @PATCH("admin/venues/{id}")
+    suspend fun updateVenue(@Path("id") id: String, @Body body: VenueRequest): AdminVenue
 
     @PATCH("admin/venues/{id}")
     suspend fun setVenueStatus(@Path("id") id: String, @Body body: StatusRequest): AdminVenue

@@ -2,9 +2,9 @@ package vn.hcmut.culesverse.data.repository
 
 import vn.hcmut.culesverse.data.ApiClient
 import vn.hcmut.culesverse.data.remote.NewsRequest
-import vn.hcmut.culesverse.data.remote.CreateVenueRequest
 import vn.hcmut.culesverse.data.remote.CreateWatchPartyRequest
 import vn.hcmut.culesverse.data.remote.StatusRequest
+import vn.hcmut.culesverse.data.remote.VenueRequest
 import vn.hcmut.culesverse.domain.model.AdminVenue
 import vn.hcmut.culesverse.domain.model.AdminWatchParty
 import vn.hcmut.culesverse.domain.model.ClubSyncResult
@@ -39,12 +39,14 @@ class AdminRepositoryImpl(private val client: ApiClient) : AdminRepository {
     override suspend fun venues(status: String): Result<List<AdminVenue>> =
         apiCall { client.api.adminVenues(status).items }
 
-    override suspend fun createVenue(draft: VenueDraft): Result<AdminVenue> {
-        val body = CreateVenueRequest(
-            draft.name, draft.address, draft.city, draft.area, draft.latitude, draft.longitude, draft.phone,
-        )
-        return apiCall { client.api.createVenue(body) }
-    }
+    override suspend fun createVenue(draft: VenueDraft): Result<AdminVenue> =
+        apiCall { client.api.createVenue(draft.toRequest()) }
+
+    override suspend fun updateVenue(id: String, draft: VenueDraft): Result<AdminVenue> =
+        apiCall { client.api.updateVenue(id, draft.toRequest()) }
+
+    private fun VenueDraft.toRequest() =
+        VenueRequest(name, address, city, area, latitude, longitude, phone, description, imageUrl)
 
     override suspend fun setVenueStatus(id: String, status: String): Result<AdminVenue> =
         apiCall { client.api.setVenueStatus(id, StatusRequest(status)) }

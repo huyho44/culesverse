@@ -56,6 +56,7 @@ data class CachedVenueEntity(
     val position: Int,
     val name: String,
     val area: String?,
+    @ColumnInfo(name = "image_url") val imageUrl: String?,
     val latitude: Double,
     val longitude: Double,
     @ColumnInfo(name = "avg_rating") val avgRating: Double?,
@@ -93,9 +94,9 @@ fun CachedMatchEntity.toModel() = MatchSummary(
 )
 
 fun VenueSummary.toEntity(city: String, position: Int) =
-    CachedVenueEntity(id, city, position, name, area, latitude, longitude, avgRating, reviewCount, nextScreening)
+    CachedVenueEntity(id, city, position, name, area, imageUrl, latitude, longitude, avgRating, reviewCount, nextScreening)
 
 fun CachedVenueEntity.toModel() = VenueSummary(
-    id = id, name = name, area = area, latitude = latitude, longitude = longitude,
+    id = id, name = name, area = area, imageUrl = imageUrl, latitude = latitude, longitude = longitude,
     avgRating = avgRating, reviewCount = reviewCount, nextScreening = nextScreening,
 )

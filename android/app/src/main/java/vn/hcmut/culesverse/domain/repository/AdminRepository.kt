@@ -35,6 +35,9 @@ interface AdminRepository {
 
     suspend fun createVenue(draft: VenueDraft): Result<AdminVenue>
 
+    /** Replaces every field of the venue with [draft]; the status does not change. */
+    suspend fun updateVenue(id: String, draft: VenueDraft): Result<AdminVenue>
+
     suspend fun setVenueStatus(id: String, status: String): Result<AdminVenue>
 
     /** Newest first (first 50), with venue and match names. */

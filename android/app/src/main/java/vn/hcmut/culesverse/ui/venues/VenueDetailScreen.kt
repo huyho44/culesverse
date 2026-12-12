@@ -1,13 +1,9 @@
 package vn.hcmut.culesverse.ui.venues
 
-import android.content.Intent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -16,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material3.AlertDialog
@@ -39,7 +36,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.net.toUri
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.async
@@ -58,6 +54,7 @@ import vn.hcmut.culesverse.ui.common.BlueButton
 import vn.hcmut.culesverse.ui.common.CardBox
 import vn.hcmut.culesverse.ui.common.LightButton
 import vn.hcmut.culesverse.ui.common.LoadViewModel
+import vn.hcmut.culesverse.ui.common.NewsImage
 import vn.hcmut.culesverse.ui.common.Pill
 import vn.hcmut.culesverse.ui.common.Rating
 import vn.hcmut.culesverse.ui.common.ReportDialog
@@ -123,33 +120,41 @@ fun VenueDetailScreen(id: String) {
     Screen(title, onBack = nav::popBackStack) {
         StateContent(state, { vm.load() }, errorTitle = "Could not load the venue") { (v, reviews) ->
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                // Banner: garnet stripes on the blue bar colour, as in the design
-                Row(Modifier.fillMaxWidth().height(110.dp).background(Blue).padding(horizontal = 40.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    repeat(4) { Box(Modifier.width(40.dp).fillMaxHeight().background(Garnet)) }
-                }
+                NewsImage(v.imageUrl, Modifier.fillMaxWidth().height(170.dp)) // club stripes when there is no photo
                 Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(listOfNotNull(v.address, v.area).joinToString(", "), color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text(v.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         Rating(v.avgRating, v.reviewCount)
                     }
+                    Text(listOfNotNull(v.address, v.area, v.city).joinToString(", "), color = Muted, fontSize = 13.sp)
+                    v.description?.let { Text(it, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp)) }
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         BlueButton("Directions", {
-                            // Opens the maps app; the location never leaves the device (NFR-07)
-                            val uri = "geo:${v.latitude},${v.longitude}?q=${v.latitude},${v.longitude}(${v.name})".toUri()
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }.onFailure { message("No maps app installed") }
+                            if (!openDirections(context, v.latitude, v.longitude)) message("No maps app or browser installed")
                         }, Modifier.weight(1f), icon = Icons.Filled.Directions)
-                        LightButton(if (v.myReview == null) "Write a review" else "Edit review", { requireLogin { writing = true } }, Modifier.weight(1f))
-                    }
-                    if (v.myReview?.status == "HIDDEN") {
-                        Text("Your review was hidden by a moderator.", color = Garnet, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+                        v.phone?.let { phone ->
+                            LightButton("Call", {
+                                if (!openDialer(context, phone)) message("No phone app installed")
+                            }, Modifier.weight(1f), icon = Icons.Filled.Call)
+                        }
                     }
 
                     SectionTitle("Upcoming screenings")
                     if (v.screenings.isEmpty()) Text("No screenings scheduled.", color = Muted)
                     v.screenings.forEach { s -> ScreeningRow(s) { nav.navigate(Routes.party(s.watchPartyId)) } }
 
-                    SectionTitle("Reviews")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SectionTitle("Reviews", Modifier.weight(1f))
+                        TextButton(onClick = { requireLogin { writing = true } }, modifier = Modifier.padding(top = 8.dp)) {
+                            Text(if (v.myReview == null) "Write a review" else "Edit your review")
+                        }
+                    }
+                    if (v.myReview?.status == "HIDDEN") {
+                        Text("Your review was hidden by a moderator.", color = Garnet, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
+                    }
+                    val average = v.avgRating
+                    if (average != null && v.ratingCounts.isNotEmpty()) RatingBreakdown(average, v.reviewCount, v.ratingCounts)
                     if (reviews.isEmpty()) Text("No reviews yet. Be the first!", color = Muted)
                     reviews.forEach { r -> ReviewRow(r) { requireLogin { reporting = r.id } } }
                 }
@@ -177,7 +182,8 @@ private fun ScreeningRow(s: Screening, onClick: () -> Unit) {
             Icon(Icons.Filled.CalendarMonth, null, tint = Blue)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("${s.match.homeTeam.name} vs ${s.match.awayTeam.name}", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(matchName(s.match), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(s.title, fontSize = 13.sp)
                 Text(formatDateTime(s.startsAt), color = Muted, fontSize = 12.sp)
             }
             Pill("${s.attendeeCount} GOING", Gold, Ink)

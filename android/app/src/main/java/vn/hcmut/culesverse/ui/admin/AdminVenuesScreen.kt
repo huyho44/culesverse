@@ -136,6 +136,9 @@ class AdminVenuesViewModel(private val repo: AdminRepository) :
     fun create(draft: VenueDraft, onResult: (String) -> Unit) =
         runAction("Venue draft created", onResult, showDrafts = true) { repo.createVenue(draft) }
 
+    fun edit(id: String, draft: VenueDraft, onResult: (String) -> Unit) =
+        runAction("Venue saved", onResult) { repo.updateVenue(id, draft) }
+
     fun setStatus(id: String, status: String, onResult: (String) -> Unit) =
         runAction("Venue ${status.lowercase()}", onResult) { repo.setVenueStatus(id, status) }
 }
@@ -200,7 +203,7 @@ fun AdminVenuesScreen() {
 
     if (creating) {
         if (kind == 0) {
-            CreateVenueDialog(onDismiss = { creating = false }) { draft ->
+            VenueDialog(initial = null, onDismiss = { creating = false }) { draft ->
                 creating = false
                 venuesVm.create(draft, message)
             }
@@ -229,6 +232,13 @@ private fun StatusAction(current: String, onChange: (String) -> Unit) {
 @Composable
 private fun VenueList(vm: AdminVenuesViewModel, message: (String) -> Unit, onCreate: () -> Unit) {
     val state by vm.state.collectAsState()
+    var editing by remember { mutableStateOf<AdminVenue?>(null) }
+    editing?.let { venue ->
+        VenueDialog(venue, onDismiss = { editing = null }) { draft ->
+            editing = null
+            vm.edit(venue.id, draft, message)
+        }
+    }
     StatusChips(vm)
     StateContent(state, { vm.load() }, errorTitle = "Could not load venues") { venues ->
         if (venues.isEmpty()) {
@@ -238,8 +248,12 @@ private fun VenueList(vm: AdminVenuesViewModel, message: (String) -> Unit, onCre
         LazyColumn(contentPadding = ListPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(venues, key = { it.id }) { v ->
                 CardBox {
-                    Text(v.name, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(v.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { editing = v }) { Text("Edit") }
+                    }
                     Text(listOfNotNull(v.address, v.area, v.city).joinToString(" · "), color = Muted, fontSize = 12.sp)
+                    if (v.imageUrl == null) Text("No photo: fans see the club stripes.", color = Muted, fontSize = 12.sp)
                     Spacer(Modifier.height(8.dp))
                     StatusAction(v.status) { vm.setStatus(v.id, it, message) }
                 }
@@ -287,27 +301,38 @@ private fun PartyCard(p: AdminWatchParty, onStatus: (String) -> Unit) {
 // Create dialogs
 // =====================================================================
 
-/** FR-26: name, city and address are required; the coordinates drive directions and distance (FR-10/11). */
+/**
+ * FR-26: a new venue, or the fields of [initial] to change (its status stays as it is).
+ * Name, city and address are required; the coordinates drive directions and distance (FR-10/11).
+ */
 @Composable
-private fun CreateVenueDialog(onDismiss: () -> Unit, onCreate: (VenueDraft) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var address by remember { mutableStateOf("") }
-    var city by remember { mutableStateOf(CITIES.first()) }
-    var area by remember { mutableStateOf("") }
-    var latitude by remember { mutableStateOf("") }
-    var longitude by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
+private fun VenueDialog(initial: AdminVenue?, onDismiss: () -> Unit, onSave: (VenueDraft) -> Unit) {
+    var name by remember { mutableStateOf(initial?.name ?: "") }
+    var address by remember { mutableStateOf(initial?.address ?: "") }
+    var city by remember { mutableStateOf(initial?.city ?: CITIES.first()) }
+    var area by remember { mutableStateOf(initial?.area ?: "") }
+    var latitude by remember { mutableStateOf(initial?.latitude?.toString() ?: "") }
+    var longitude by remember { mutableStateOf(initial?.longitude?.toString() ?: "") }
+    var phone by remember { mutableStateOf(initial?.phone ?: "") }
+    var description by remember { mutableStateOf(initial?.description ?: "") }
+    var imageUrl by remember { mutableStateOf(initial?.imageUrl ?: "") }
 
     val lat = latitude.trim().toDoubleOrNull()?.takeIf { it in -90.0..90.0 }
     val lng = longitude.trim().toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
-    val draft = if (name.isNotBlank() && address.isNotBlank() && lat != null && lng != null) {
-        VenueDraft(name.trim(), address.trim(), city, area.trim().ifEmpty { null }, lat, lng, phone.trim().ifEmpty { null })
+    val imageValid = isHttpsOrEmpty(imageUrl)
+    val draft = if (name.isNotBlank() && address.isNotBlank() && lat != null && lng != null && imageValid) {
+        VenueDraft(
+            name.trim(), address.trim(), city, area.trim().ifEmpty { null }, lat, lng,
+            phone = phone.trim().ifEmpty { null },
+            description = description.trim().ifEmpty { null },
+            imageUrl = imageUrl.trim().ifEmpty { null },
+        )
     } else null
     val decimal = KeyboardOptions(keyboardType = KeyboardType.Decimal)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New venue") },
+        title = { Text(if (initial == null) "New venue" else "Edit venue") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
@@ -332,9 +357,14 @@ private fun CreateVenueDialog(onDismiss: () -> Unit, onCreate: (VenueDraft) -> U
                     phone, { phone = it }, label = { Text("Phone (optional)") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 )
+                OutlinedTextField(description, { description = it }, label = { Text("Description (optional)") }, minLines = 2)
+                OutlinedTextField(
+                    imageUrl, { imageUrl = it }, label = { Text("Photo link, https://… (optional)") }, singleLine = true,
+                    isError = !imageValid, supportingText = if (imageValid) null else { { Text("Not a valid https:// link") } },
+                )
             }
         },
-        confirmButton = { Button(onClick = { draft?.let(onCreate) }, enabled = draft != null) { Text("Create draft") } },
+        confirmButton = { Button(onClick = { draft?.let(onSave) }, enabled = draft != null) { Text(if (initial == null) "Create draft" else "Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

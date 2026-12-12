@@ -46,6 +46,9 @@ class VenueRepositoryImpl(private val client: ApiClient, private val cache: Cach
         }
     }
 
+    override suspend fun watchParties(city: String, matchId: String?): Result<List<WatchParty>> =
+        apiCall { client.api.watchParties(matchId = matchId, city = city).items }
+
     override suspend fun watchParty(id: String): Result<WatchParty> =
         apiCall { client.api.watchParty(id) }
 

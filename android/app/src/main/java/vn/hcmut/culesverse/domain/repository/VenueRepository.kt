@@ -30,6 +30,12 @@ interface VenueRepository {
      */
     suspend fun saveReview(venueId: String, existingReviewId: String?, rating: Int, content: String?): Result<Review>
 
+    /**
+     * Upcoming published watch parties of [city], soonest first (the first 50; FR-12).
+     * With [matchId], only the parties showing that match. Not saved on the device.
+     */
+    suspend fun watchParties(city: String, matchId: String? = null): Result<List<WatchParty>>
+
     suspend fun watchParty(id: String): Result<WatchParty>
 
     /** PUT (attend) or DELETE (cancel) the caller's attendance; both are idempotent (C-05). */

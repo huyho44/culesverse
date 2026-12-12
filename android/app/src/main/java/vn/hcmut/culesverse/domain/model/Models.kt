@@ -409,6 +409,7 @@ data class VenueSummary(
     val id: String,
     val name: String,
     val area: String? = null,
+    val imageUrl: String? = null, // null = draw the club-colour stripes (A-14)
     val latitude: Double,
     val longitude: Double,
     val avgRating: Double? = null,
@@ -436,6 +437,10 @@ data class MyReview(
     val createdAt: String,
 )
 
+/** How many visible reviews gave this many stars (A-14). */
+@Serializable
+data class RatingCount(val rating: Int, val count: Int)
+
 @Serializable
 data class VenueDetail(
     val id: String,
@@ -450,6 +455,7 @@ data class VenueDetail(
     val imageUrl: String? = null,
     val avgRating: Double? = null,
     val reviewCount: Int = 0,
+    val ratingCounts: List<RatingCount> = emptyList(), // 5 stars first
     val screenings: List<Screening> = emptyList(),
     val myReview: MyReview? = null,
 )
@@ -471,7 +477,8 @@ data class PartyVenue(
     val address: String? = null,
     val city: String,
     val area: String? = null,
-    val latitude: Double? = null,
+    val imageUrl: String? = null, // list only (A-14)
+    val latitude: Double? = null, // detail only
     val longitude: Double? = null,
 )
 
@@ -625,12 +632,14 @@ data class AdminVenue(
     val latitude: Double,
     val longitude: Double,
     val phone: String? = null,
+    val description: String? = null,
+    val imageUrl: String? = null,
     val status: String, // DRAFT | PUBLISHED | WITHDRAWN
     val reviewCount: Int = 0,
     val createdAt: String,
 )
 
-/** A venue an administrator is about to create (saved as a DRAFT first). */
+/** The venue form of an administrator: a new venue (saved as a DRAFT first) or the new values of an existing one. */
 data class VenueDraft(
     val name: String,
     val address: String,
@@ -639,6 +648,9 @@ data class VenueDraft(
     val latitude: Double,
     val longitude: Double,
     val phone: String?,
+    val description: String?,
+    /** https link to a photo of the venue, shown in the lists and on the venue page. */
+    val imageUrl: String?,
 )
 
 @Serializable
