@@ -35,7 +35,7 @@ Legend: ✅ automated · 🖐 manual · 📱 checked in the Android client (outs
 | FR-23 | Must | Report recorded with reason, enters the queue, receipt confirmed | ✅ `moderation.e2e-spec.ts` › "FR-23 AC" |
 | FR-24 | Must | Queue shows content, reason, status; decision resolves; hidden content not public; members denied, state unchanged | ✅ `moderation.e2e-spec.ts` › FR-24 (3 tests) |
 | FR-25 | Must | Publish with title and source; match content references an existing match; withdraw removes; official label | ✅ `admin.e2e-spec.ts` › FR-25 (4 tests) |
-| FR-26 | Must | Venue with name, city, address; party references existing match and venue; withdraw removes; registered users see "cancelled" | ✅ `admin.e2e-spec.ts` › FR-26 (3 tests) |
+| FR-26 | Must | Venue with name, city, address; party references existing match and venue; withdraw removes; registered users see "cancelled" | ✅ `admin.e2e-spec.ts` › FR-26 (5 tests, incl. photo upload A-15) · ✅ unit `venue-photo.spec.ts` · ✅ Android unit `VenueFormTest`, `ServerImageUrlTest` · 📱 position found from the address, photo from the gallery |
 | FR-27 | Should | Poll with ≥ 2 options, open and close keeping results; quiz questions managed in the bank (A-13); question without exactly one correct answer rejected | ✅ `admin.e2e-spec.ts` › FR-27 (2 tests) · ✅ unit `admin-poll-rules.spec.ts`, `daily-quiz-rules.spec.ts` |
 
 ## Non-functional requirements (backend part)
@@ -67,5 +67,5 @@ Run `npx prisma db seed`, start the API, open `http://localhost:3000/api/docs`.
 
 ## Counts (last run)
 
-- Unit tests: `npm test` → 25 files, 168 tests.
-- End-to-end tests: `npm run test:e2e` → 7 files, 86 tests.
+- Unit tests: `npm test` → 26 files, 173 tests.
+- End-to-end tests: `npm run test:e2e` → 7 files, 88 tests.

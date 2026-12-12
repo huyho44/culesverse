@@ -175,6 +175,84 @@ describe('Administration (e2e)', () => {
       ).toBe(v.body.id);
     });
 
+    it('A-15: an uploaded venue photo is shown to everyone, and can be replaced and removed', async () => {
+      const venue = await f.venue(admin.id);
+      const path = `/admin/venues/${venue.id}/photo`;
+      const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+      const photoUrl = async () =>
+        (await api(app).get(`/venues/${venue.id}`).expect(200)).body
+          .imageUrl as string | null;
+
+      const first = await as()
+        .put(path)
+        .attach('photo', jpeg, 'bar.jpg')
+        .expect(200);
+      expect(first.body.imageUrl).toMatch(
+        new RegExp(`^/api/v1/venues/${venue.id}/photo\\?v=\\d+$`),
+      );
+      expect(await photoUrl()).toBe(first.body.imageUrl);
+
+      // a guest can load it, with the type of the real content
+      const served = await api(app)
+        .get(first.body.imageUrl.replace('/api/v1', ''))
+        .expect(200)
+        .expect('Content-Type', 'image/jpeg')
+        .expect('X-Content-Type-Options', 'nosniff');
+      expect(served.headers['cache-control']).toContain('immutable');
+      expect(Buffer.compare(served.body, jpeg)).toBe(0);
+
+      const second = await as()
+        .put(path)
+        .attach('photo', jpeg, 'bar.jpg')
+        .expect(200);
+      expect(second.body.imageUrl).not.toBe(first.body.imageUrl);
+      expect(await f.db.venuePhoto.count()).toBe(1); // replaced, not added
+
+      // changing other fields keeps the photo
+      await as()
+        .patch(`/admin/venues/${venue.id}`)
+        .send({ phone: '123' })
+        .expect(200);
+      expect(await photoUrl()).toBe(second.body.imageUrl);
+
+      await as().delete(path).expect(204);
+      await as().delete(path).expect(204); // idempotent
+      expect(await photoUrl()).toBeNull();
+      await api(app).get(`/venues/${venue.id}/photo`).expect(404);
+    });
+
+    it('A-15: a photo upload is refused for members, non-pictures, large files and unknown venues', async () => {
+      const venue = await f.venue(admin.id);
+      const path = `/admin/venues/${venue.id}/photo`;
+      const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+      const member = await f.user();
+
+      await api(app, member.token)
+        .put(path)
+        .attach('photo', jpeg, 'a.jpg')
+        .expect(403);
+      const html = await as()
+        .put(path)
+        .attach('photo', Buffer.from('<html>'), {
+          filename: 'a.jpg',
+          contentType: 'image/jpeg', // the claim is not trusted
+        })
+        .expect(400);
+      expect(html.body.error.details).toEqual([
+        { field: 'photo', issue: 'UNSUPPORTED_TYPE' },
+      ]);
+      await as().put(path).expect(400);
+      await as()
+        .put(path)
+        .attach('photo', Buffer.alloc(2 * 1024 * 1024 + 1, 0xff), 'big.jpg')
+        .expect(413);
+      await as()
+        .put('/admin/venues/00000000-0000-4000-8000-000000000000/photo')
+        .attach('photo', jpeg, 'a.jpg')
+        .expect(404);
+      expect(await f.db.venuePhoto.count()).toBe(0);
+    });
+
     it('AC: a watch party must reference an existing match and venue', async () => {
       const venue = await f.venue(admin.id);
       const res = await as()
