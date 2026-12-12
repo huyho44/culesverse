@@ -89,6 +89,15 @@ class EnvironmentVariables {
   @IsBoolean()
   NEWS_AUTO_PUBLISH: boolean = true;
 
+  /** Turns the 30-minute highlight import on (match/highlights/). Off by default, like the news import. */
+  @Transform(
+    ({ obj }: { obj: Record<string, unknown> }) =>
+      obj.HIGHLIGHT_IMPORT_ENABLED === 'true' ||
+      obj.HIGHLIGHT_IMPORT_ENABLED === true,
+  )
+  @IsBoolean()
+  HIGHLIGHT_IMPORT_ENABLED: boolean = false;
+
   /**
    * Turns on the 10-minute community job (change log D-06): match prediction and player-of-the-
    * match polls. On by default: it only reads our database and never calls the provider.

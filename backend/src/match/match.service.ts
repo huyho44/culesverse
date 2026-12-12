@@ -34,6 +34,11 @@ const LIST_FILTERS: Record<
   },
 };
 
+/** Published highlights of a match: the list shows which matches have a video, the page how many. */
+const HIGHLIGHT_COUNT = {
+  highlights: { where: { status: PublishStatus.PUBLISHED } },
+} satisfies Prisma.MatchCountOutputTypeSelect;
+
 /** What is inside a match cursor: the last item's kickoffAt (ISO string) and id. */
 type MatchCursor = { k: string; id: string };
 
@@ -61,7 +66,7 @@ export class MatchService {
       },
       orderBy: [{ kickoffAt: order }, { id: order }],
       take: query.limit + 1,
-      select: MATCH_SUMMARY_SELECT,
+      select: { ...MATCH_SUMMARY_SELECT, _count: { select: HIGHLIGHT_COUNT } },
     });
 
     const page = toPage(rows, query.limit, (last) => ({
@@ -69,7 +74,10 @@ export class MatchService {
       id: last.id,
     }));
     return {
-      items: page.items.map(toMatchSummary),
+      items: page.items.map((m) => ({
+        ...toMatchSummary(m),
+        highlightCount: m._count.highlights,
+      })),
       nextCursor: page.nextCursor,
     };
   }
@@ -99,7 +107,7 @@ export class MatchService {
         },
         _count: {
           select: {
-            highlights: { where: { status: PublishStatus.PUBLISHED } },
+            ...HIGHLIGHT_COUNT,
             watchParties: {
               where: {
                 status: PublishStatus.PUBLISHED,

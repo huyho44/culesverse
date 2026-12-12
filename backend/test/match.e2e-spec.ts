@@ -211,6 +211,20 @@ describe('Match (e2e)', () => {
     ]);
   });
 
+  it('A-16: the completed list counts published highlights only, like the match page', async () => {
+    const list = await api(app).get('/matches?status=completed').expect(200);
+    expect(list.body.items[0]).toMatchObject({
+      id: finished.id,
+      highlightCount: 1,
+    });
+    const page = await api(app).get(`/matches/${finished.id}`).expect(200);
+    expect(page.body.highlightCount).toBe(1);
+  });
+
+  it('A-16: a guest may not run the highlight import', async () => {
+    await api(app).post('/admin/highlight-import').expect(401);
+  });
+
   it('FR-08 AC: events in match order; lineup separates starters and substitutes', async () => {
     const events = await api(app)
       .get(`/matches/${finished.id}/events`)

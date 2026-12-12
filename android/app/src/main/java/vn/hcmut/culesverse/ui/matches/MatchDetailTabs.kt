@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -29,7 +28,6 @@ import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Timeline
@@ -43,19 +41,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil3.compose.AsyncImage
 import vn.hcmut.culesverse.CulesApp
 import vn.hcmut.culesverse.domain.model.HeadToHead
 import vn.hcmut.culesverse.domain.model.H2hSummary
-import vn.hcmut.culesverse.domain.model.Highlight
 import vn.hcmut.culesverse.domain.model.MatchEvent
 import vn.hcmut.culesverse.domain.model.MatchSummary
 import vn.hcmut.culesverse.domain.model.Meeting
@@ -114,15 +108,15 @@ private fun SectionHeader(title: String, action: String? = null, onAction: () ->
 }
 
 // =====================================================================
-// Overview: key moments, four main stats, highlights, watch parties
+// Overview: highlights, key moments, four main stats, watch parties
 // =====================================================================
 
 @Composable
 fun OverviewTab(data: MatchData, onOpen: (MatchTab) -> Unit) {
     val m = data.match
     val nav = LocalNav.current
-    val uri = LocalUriHandler.current
     TabBody {
+        Highlights(data)
         if (m.status != "LIVE" && m.status != "FINISHED") MatchInfo(m)
         if (data.events.available) {
             SectionHeader("Key moments", "All events") { onOpen(MatchTab.EVENTS) }
@@ -139,14 +133,6 @@ fun OverviewTab(data: MatchData, onOpen: (MatchTab) -> Unit) {
                 OVERVIEW_STATS.mapNotNull { t -> data.stats.statistics.find { it.type == t } }.forEach { StatCompareRow(it) }
             }
         }
-        SectionHeader("Highlights")
-        if (data.highlights.isEmpty()) {
-            Text(
-                if (m.status == "FINISHED") "No highlights published yet." else "Highlights are added after the match.",
-                color = Muted, fontSize = 14.sp,
-            )
-        }
-        data.highlights.forEach { h -> HighlightCard(h) { runCatching { uri.openUri(h.videoUrl) } } }
         SectionHeader("Watch with other fans")
         CardBox {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -170,6 +156,18 @@ fun OverviewTab(data: MatchData, onOpen: (MatchTab) -> Unit) {
     }
 }
 
+/** FR-07: the videos on top once the match is over; before that there is nothing to watch yet. */
+@Composable
+private fun Highlights(data: MatchData) {
+    if (data.highlights.isNotEmpty()) {
+        SectionHeader("Highlights")
+        HighlightVideos(data.highlights)
+    } else if (data.match.status == "FINISHED") {
+        SectionHeader("Highlights")
+        Text("No highlights yet. They usually appear within a day after the match.", color = Muted, fontSize = 14.sp)
+    }
+}
+
 /** Before kick-off: when, where, which competition. */
 @Composable
 private fun MatchInfo(m: MatchSummary) {
@@ -189,25 +187,6 @@ private fun InfoLine(icon: ImageVector, text: String, note: String? = null) {
         Column {
             Text(text, fontSize = 14.sp, color = Ink)
             note?.let { Text(it, fontSize = 12.sp, color = Garnet, fontWeight = FontWeight.SemiBold) }
-        }
-    }
-}
-
-/** Thumbnail with a play mark (garnet tile when there is no thumbnail), title, "source | 3:42". */
-@Composable
-private fun HighlightCard(h: Highlight, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(width = 112.dp, height = 64.dp).clip(RoundedCornerShape(8.dp)).background(Garnet), contentAlignment = Alignment.Center) {
-            h.thumbnailUrl?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
-            Box(Modifier.size(32.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.PlayArrow, "Play", tint = Color.White, modifier = Modifier.size(24.dp))
-            }
-        }
-        Spacer(Modifier.width(12.dp))
-        Column {
-            Text(h.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val duration = h.durationSec?.let { "%d:%02d".format(it / 60, it % 60) }
-            Text(listOfNotNull(h.sourceName, duration).joinToString("  |  "), color = Muted, fontSize = 12.sp)
         }
     }
 }

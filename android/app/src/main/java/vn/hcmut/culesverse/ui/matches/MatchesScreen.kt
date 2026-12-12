@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -17,6 +18,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -220,6 +223,15 @@ fun MatchCard(m: MatchSummary, featured: Boolean = false, label: String? = null,
             TeamSide(m.homeTeam, main, Modifier.weight(1f))
             CardCentre(m, featured, main, soft, Modifier.width(116.dp))
             TeamSide(m.awayTeam, main, Modifier.weight(1f))
+        }
+        if (m.highlightCount > 0) {
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.align(Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                val accent = if (featured) Gold else Garnet
+                Icon(Icons.Filled.PlayCircle, null, tint = accent, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Watch highlights", color = accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }

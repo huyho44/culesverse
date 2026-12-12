@@ -1,9 +1,11 @@
 package vn.hcmut.culesverse.ui.matches
 
+import java.net.URI
 import java.time.Duration
 import java.time.Instant
 import java.util.Locale
 import vn.hcmut.culesverse.domain.model.GoalLine
+import vn.hcmut.culesverse.domain.model.Highlight
 import vn.hcmut.culesverse.domain.model.LineupPlayer
 import vn.hcmut.culesverse.domain.model.MatchEvent
 import vn.hcmut.culesverse.domain.model.MatchSummary
@@ -226,3 +228,34 @@ fun resultFor(m: Meeting, teamId: String): String {
         else -> "L"
     }
 }
+
+// ---------- highlights (FR-07, M-11) ----------
+
+private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
+
+/**
+ * The video id of a YouTube link (watch?v=, youtu.be/, /embed/, /shorts/, /live/); null for any
+ * other link. The id is put into the player's page, so only the 11 characters of an id pass.
+ */
+fun youTubeVideoId(url: String): String? {
+    val link = runCatching { URI(url.trim()) }.getOrNull() ?: return null
+    if (link.scheme != "https") return null
+    val path = link.path.orEmpty().split("/").filter { it.isNotEmpty() }
+    val id = when (link.host?.lowercase()?.removePrefix("www.")?.removePrefix("m.")) {
+        "youtu.be" -> path.firstOrNull()
+        "youtube.com", "youtube-nocookie.com" ->
+            if (path.firstOrNull() == "watch") {
+                link.rawQuery.orEmpty().split("&").firstOrNull { it.startsWith("v=") }?.removePrefix("v=")
+            } else {
+                path.getOrNull(1)?.takeIf { path[0] in setOf("embed", "shorts", "live") }
+            }
+        else -> null
+    }
+    return id?.takeIf { VIDEO_ID.matches(it) }
+}
+
+/** The video the app plays itself; null = open the link at its source. */
+fun inAppVideoId(h: Highlight): String? = if (h.playableInApp) youTubeVideoId(h.videoUrl) else null
+
+/** "3:08"; null when the length was not supplied. */
+fun durationLabel(seconds: Int?): String? = seconds?.let { "%d:%02d".format(Locale.ROOT, it / 60, it % 60) }

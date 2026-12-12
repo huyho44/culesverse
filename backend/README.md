@@ -50,6 +50,7 @@ Edit `.env`:
 | `SYNC_ENABLED`        | keep `false` in development (every scheduled run spends provider quota)                                                       |
 | `NEWS_IMPORT_ENABLED` | `true` to read the news feeds every 30 minutes; `false` in development                                                        |
 | `NEWS_AUTO_PUBLISH`   | `true` (default): imported news is published at once; `false`: it waits as a draft for an admin                               |
+| `HIGHLIGHT_IMPORT_ENABLED` | `true` to look for new match highlights on the club's YouTube channel every 30 minutes; `false` in development            |
 | `AUTO_POLLS_ENABLED`  | `true` (default): open prediction / player-of-the-match polls every 10 minutes from our own database (no provider calls)      |
 
 ```powershell
@@ -113,6 +114,14 @@ title, a short summary, image link, publisher, publish time and the link to the 
 stored are skipped. Items are published at once (withdraw one from the app's *Manage news* screen);
 with `NEWS_AUTO_PUBLISH=false` they wait there as drafts. With `NEWS_IMPORT_ENABLED=true` the import runs every 30 minutes.
 
+### Highlights
+
+`POST /api/v1/admin/highlight-import` (admin) gives finished matches their highlights from FC Barcelona's YouTube
+channel (`src/match/highlights/`). A video is attached only when the clubs, sides and score in its title match the
+result. Only the link is stored; the app plays it in YouTube's embedded player. With `HIGHLIGHT_IMPORT_ENABLED=true`
+the import runs every 30 minutes. It needs the real fixtures: the seed's made-up matches have no video on the channel,
+so the seed adds one sample video instead.
+
 ### Community automation
 
 - **Daily quiz**: `GET /api/v1/quizzes/today` builds the day's quiz (Vietnam date) from the question bank on its
@@ -143,7 +152,8 @@ The same image runs at **https://culesverse-api.icystone-0cd24900.eastasia.azure
 | Image | Azure Container Registry `culesverse` (Basic) | `culesverse-api:<git short commit>`, built and pushed from a developer machine |
 | API | Azure Container App `culesverse-api` (Consumption, region East Asia) | 0.25 vCPU / 0.5 GiB, ingress on port 3000, HTTP redirected to HTTPS, min = max = **1 replica** |
 
-Variables: `NODE_ENV=production`, `PORT=3000`, `FOOTBALL_SEASON`, `SYNC_ENABLED`, `NEWS_IMPORT_ENABLED`, and
+Variables: `NODE_ENV=production`, `PORT=3000`, `FOOTBALL_SEASON`, `SYNC_ENABLED`, `NEWS_IMPORT_ENABLED`,
+`HIGHLIGHT_IMPORT_ENABLED`, and
 `DATABASE_URL`, `JWT_ACCESS_SECRET` (at least 32 random characters), `FOOTBALL_API_KEY` as references to
 Container App secrets. They are entered in the Azure portal only, never committed. Migrations run when the
 container starts. One replica always runs, so the API never sleeps and the scheduled jobs run; there is never a

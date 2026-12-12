@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import vn.hcmut.culesverse.domain.model.CompetitionRef
 import vn.hcmut.culesverse.domain.model.GoalLine
+import vn.hcmut.culesverse.domain.model.Highlight
 import vn.hcmut.culesverse.domain.model.LineupPlayer
 import vn.hcmut.culesverse.domain.model.LiveMinute
 import vn.hcmut.culesverse.domain.model.MatchEvent
@@ -33,6 +34,33 @@ class MatchFormatTest {
         id = "m", competition = CompetitionRef("c", "LaLiga"), homeTeam = barca, awayTeam = atleti,
         kickoffAt = kickoffAt, status = status, score = score, phase = phase, liveMinute = minute, penalties = penalties,
     )
+
+    @Test
+    fun youTubeLinksGiveTheirVideoId() {
+        val id = "Azj5LIjcLic"
+        listOf(
+            "https://www.youtube.com/watch?v=$id", "https://m.youtube.com/watch?t=10&v=$id", "https://youtu.be/$id?si=abc",
+            "https://www.youtube.com/embed/$id", "https://youtube.com/shorts/$id",
+        ).forEach { assertEquals(it, id, youTubeVideoId(it)) }
+        listOf(
+            "https://example.com/watch?v=$id", "http://www.youtube.com/watch?v=$id", "https://www.youtube.com/@FCBarcelona",
+            "https://www.youtube.com/watch?v=');alert(1", "https://youtube.com.evil.example/watch?v=$id", "not a link",
+        ).forEach { assertNull(it, youTubeVideoId(it)) }
+    }
+
+    @Test
+    fun onlyPlayableYouTubeVideosPlayInTheApp() {
+        val h = Highlight("h", "Highlights", videoUrl = "https://www.youtube.com/watch?v=Azj5LIjcLic", playableInApp = true)
+        assertEquals("Azj5LIjcLic", inAppVideoId(h))
+        assertNull(inAppVideoId(h.copy(playableInApp = false)))
+        assertNull(inAppVideoId(h.copy(videoUrl = "https://example.com/videos/clasico")))
+    }
+
+    @Test
+    fun videoLength() {
+        assertEquals("3:08", durationLabel(188))
+        assertNull(durationLabel(null))
+    }
 
     @Test
     fun minuteWithStoppageTime() {

@@ -75,7 +75,7 @@ subscription has a 15 USD/month budget alert (Cost Management → Budgets).
 | Container | Image source / registry / image / tag | Azure Container Registry / `culesverse.azurecr.io` / `culesverse-api` / the pushed tag |
 | Container | Authentication type | Secret (the registry admin user) |
 | Container | CPU / memory | 0.25 / 0.5 Gi |
-| Container | Environment variables (manual entry) | `NODE_ENV=production`, `PORT=3000`, `FOOTBALL_SEASON=2026`, `SYNC_ENABLED=false`, `NEWS_IMPORT_ENABLED=false` |
+| Container | Environment variables (manual entry) | `NODE_ENV=production`, `PORT=3000`, `FOOTBALL_SEASON=2026`, `SYNC_ENABLED=false`, `NEWS_IMPORT_ENABLED=false`, `HIGHLIGHT_IMPORT_ENABLED=false` |
 | Ingress | Ingress / traffic / type | Enabled / accepting traffic from anywhere / HTTP |
 | Ingress | Insecure connections | **not allowed** (HTTP is redirected to HTTPS, NFR-05) |
 | Ingress | Target port | 3000 (`EXPOSE 3000`) |
@@ -185,7 +185,7 @@ az containerapp create `
   --min-replicas 1 --max-replicas 1 `
   --secrets "database-url=$DB_URL" "jwt-access-secret=$JWT_SECRET" "football-api-key=$FOOTBALL_KEY" `
   --env-vars NODE_ENV=production PORT=3000 FOOTBALL_SEASON=2026 `
-             SYNC_ENABLED=true NEWS_IMPORT_ENABLED=true `
+             SYNC_ENABLED=true NEWS_IMPORT_ENABLED=true HIGHLIGHT_IMPORT_ENABLED=true `
              DATABASE_URL=secretref:database-url `
              JWT_ACCESS_SECRET=secretref:jwt-access-secret `
              FOOTBALL_API_KEY=secretref:football-api-key

@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { AdminHighlightController } from './admin-highlight.controller.js';
 import { AdminHighlightService } from './admin-highlight.service.js';
+import { AdminHighlightImportController } from './highlights/admin-highlight-import.controller.js';
+import { HighlightImportScheduler } from './highlights/highlight-import.scheduler.js';
+import { HighlightImportService } from './highlights/highlight-import.service.js';
 import { MatchSectionsService } from './match-sections.service.js';
 import { MatchController } from './match.controller.js';
 import { MatchService } from './match.service.js';
@@ -16,7 +19,7 @@ import { MatchSyncService } from './sync/match-sync.service.js';
 
 /**
  * Match module: fixtures, match centre sections, standings, highlight administration,
- * the match sync job (Phase 7), the club information sync (club-sync.service.ts) and the
+ * the highlight import (highlights/), the match sync job (Phase 7), the club information sync (club-sync.service.ts) and the
  * head-to-head sync (h2h-sync.service.ts).
  */
 @Module({
@@ -24,6 +27,7 @@ import { MatchSyncService } from './sync/match-sync.service.js';
     MatchController,
     StandingsController,
     AdminHighlightController,
+    AdminHighlightImportController,
     AdminSyncController,
   ],
   providers: [
@@ -31,6 +35,8 @@ import { MatchSyncService } from './sync/match-sync.service.js';
     MatchSectionsService,
     StandingsService,
     AdminHighlightService,
+    HighlightImportService,
+    HighlightImportScheduler,
     MatchSyncService,
     MatchSyncScheduler,
     ClubSyncService,

@@ -16,7 +16,7 @@ Legend: ✅ automated · 🖐 manual · 📱 checked in the Android client (outs
 | FR-04 | Must | A filter shows only matches in that state; teams, competition, kickoff, status; final score when supplied | ✅ `match.e2e-spec.ts` › "FR-04 AC", "C-02" · 📱 time-zone label |
 | FR-05 | Must | Details show teams, competition, kickoff, status; a missing score is never 0–0 | ✅ `match.e2e-spec.ts` › "FR-05 AC" |
 | FR-06 | Must | Each statistic for both teams; not supplied = unavailable, never 0; not started = "not available yet" | ✅ `match.e2e-spec.ts` › "FR-06 AC / C-03", "FR-06 AC: a match that has not started" · ✅ unit `api-football.mapper.spec.ts` |
-| FR-07 | Must | Match page lists published highlights; opening plays or opens the source | ✅ `match.e2e-spec.ts` › "FR-07 AC" · 📱 playback |
+| FR-07 | Must | Match page lists published highlights; opening plays or opens the source | ✅ `match.e2e-spec.ts` › "FR-07 AC", "A-16" · ✅ unit `highlight-matcher.spec.ts`, `highlight-import.service.spec.ts` · ✅ Android unit `MatchFormatTest` (video links) · 📱 playback, full screen, removed video, no connection (emulator, 2026-12-12) |
 | FR-08 | Should | Timeline in match order; starters vs substitutes, formation; missing data = unavailable | ✅ `match.e2e-spec.ts` › "FR-08 AC" (2 tests) |
 | FR-09 | Should | Standings of a supported competition; none = unavailable | ✅ `match.e2e-spec.ts` › "FR-09 AC" |
 | FR-10 | Must | City shows only its published venues; selecting a match identifies venues screening it | ✅ `venue.e2e-spec.ts` › FR-10 (3 tests), "A-14" · ✅ Android unit `VenueFeedTest` (venues showing the match stay first when sorted by distance) · 📱 permission denied |
@@ -64,6 +64,7 @@ Run `npx prisma db seed`, start the API, open `http://localhost:3000/api/docs`.
 | M-08 | `GET /quizzes/today` (guest), then as fan1 `POST /quizzes/{id}/attempts` | 5 questions without answers; then score + explanations; a second POST is 409 `ALREADY_ATTEMPTED` |
 | M-09 | As admin `POST /admin/polls/auto`, then `GET /polls` | Counts of opened polls; prediction / MOTM polls with `kind` and a `match` card |
 | M-10 | `GET /discussions?type=MATCH`, `GET /discussions?type=TOPIC` | Live/upcoming match threads first; topics by latest comment, with `latestComment` |
+| M-11 | As admin `POST /admin/highlight-import` twice, then `GET /matches?status=completed` | First call: `created` > 0 with the real fixtures; second: 0. Matches with a video have `highlightCount` 1 |
 
 ## Counts (last run)
 

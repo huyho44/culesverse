@@ -79,7 +79,7 @@ ui/
   theme/Theme.kt       colour tokens from Figma
   common/              UiState + ViewModel helpers, shared components, date formatting
   news/
-  matches/             Matches tab, match page (7 tabs), lineup pitch, standings
+  matches/             Matches tab, match page (7 tabs), highlights player, lineup pitch, standings
   venues/  
   community/  
   profile/     

@@ -812,11 +812,13 @@ async function seedMatches(adminId: string) {
       },
       {
         matchId: match.clasico.id,
-        title: 'Lamine Yamal stoppage-time goal',
-        sourceName: 'Sample Sports Channel',
-        videoUrl: 'https://example.com/videos/clasico-yamal',
+        // A real video, so that playing in the app can be tried without the real fixtures.
+        title: 'Sample video: Barcelona 2–1 Manchester City',
+        sourceName: 'FC Barcelona on YouTube',
+        videoUrl: 'https://www.youtube.com/watch?v=Azj5LIjcLic',
         playableInApp: true,
-        durationSec: null, // duration not supplied
+        thumbnailUrl: 'https://i.ytimg.com/vi/Azj5LIjcLic/hqdefault.jpg',
+        durationSec: 294,
         status: PublishStatus.PUBLISHED,
         publishedAt: new Date(now - 2 * DAY_MS + 4 * HOUR_MS),
         createdById: adminId,

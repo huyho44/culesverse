@@ -271,11 +271,12 @@ data class MatchSummary(
     val phase: String? = null,
     val liveMinute: LiveMinute? = null,
     val penalties: Score? = null,
+    // match lists and details: published videos (A-16)
+    val highlightCount: Int = 0,
     // detail only (GET /matches/{id})
     val stadium: String? = null,
     val goals: MatchGoals? = null,
     val discussionId: String? = null,
-    val highlightCount: Int = 0,
     val watchPartyCount: Int = 0,
     // A-13 (match card of a poll or a discussion): the club's stadium photo when the match is
     // played there; null = draw the club-colour stripes
