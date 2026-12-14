@@ -48,24 +48,30 @@ fun StoryScreen(id: String) {
 
     Screen("Daily story", onBack = nav::popBackStack) {
         StateContent(state, { vm.load() }, errorTitle = "Could not load the story") { story ->
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                NewsImage(story.imageUrl, Modifier.fillMaxWidth().height(160.dp))
-                Column(Modifier.padding(16.dp)) {
-                    Pill("DAILY STORY", Gold, Ink)
-                    Spacer(Modifier.height(8.dp))
-                    Text(story.title, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Text(formatDate(story.publishDate), color = Muted, fontSize = 12.sp)
-                    Spacer(Modifier.height(12.dp))
-                    Text(story.body, fontSize = 15.sp, lineHeight = 22.sp)
-                    Spacer(Modifier.height(24.dp))
-                    LightButton(
-                        "Take today's quiz",
-                        onClick = { nav.navigate(Routes.DAILY_QUIZ) },
-                        modifier = Modifier.fillMaxWidth(),
-                        icon = Icons.Filled.Quiz,
-                    )
-                }
-            }
+            StoryArticle(story) { nav.navigate(Routes.DAILY_QUIZ) }
+        }
+    }
+}
+
+/** The page of a story (FR-22). Also the administrator's preview before publishing (SCR-17). */
+@Composable
+fun StoryArticle(story: Story, modifier: Modifier = Modifier, onQuiz: () -> Unit) {
+    Column(modifier.verticalScroll(rememberScrollState())) {
+        NewsImage(story.imageUrl, Modifier.fillMaxWidth().height(160.dp))
+        Column(Modifier.padding(16.dp)) {
+            Pill("DAILY STORY", Gold, Ink)
+            Spacer(Modifier.height(8.dp))
+            Text(story.title, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(formatDate(story.publishDate), color = Muted, fontSize = 12.sp)
+            Spacer(Modifier.height(12.dp))
+            Text(story.body, fontSize = 15.sp, lineHeight = 22.sp)
+            Spacer(Modifier.height(24.dp))
+            LightButton(
+                "Take today's quiz",
+                onClick = onQuiz,
+                modifier = Modifier.fillMaxWidth(),
+                icon = Icons.Filled.Quiz,
+            )
         }
     }
 }

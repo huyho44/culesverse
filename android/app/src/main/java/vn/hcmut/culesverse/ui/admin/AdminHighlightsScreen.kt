@@ -40,7 +40,6 @@ import vn.hcmut.culesverse.domain.model.HighlightDraft
 import vn.hcmut.culesverse.domain.repository.AdminRepository
 import vn.hcmut.culesverse.ui.LocalNav
 import vn.hcmut.culesverse.ui.common.CardBox
-import vn.hcmut.culesverse.ui.common.ChipRow
 import vn.hcmut.culesverse.ui.common.EmptyState
 import vn.hcmut.culesverse.ui.common.ListPadding
 import vn.hcmut.culesverse.ui.common.NewsImage
@@ -84,7 +83,7 @@ fun AdminHighlightsScreen() {
     Screen("Manage highlights", onBack = nav::popBackStack, actions = {
         IconButton(onClick = { creating = true }) { Icon(Icons.Filled.Add, "New highlight", tint = Color.White) }
     }) {
-        ChipRow(STATUSES.map { it.second }, tab, { tab = it })
+        StatusTabsOrSelection(vm, tab, { tab = it }, message)
         StateContent(state, { vm.refresh() }, errorTitle = "Could not load highlights") { list ->
             if (list.items.isEmpty()) {
                 EmptyState(Icons.Filled.SmartDisplay, "Nothing here", "No highlights with this status.", "New highlight") { creating = true }
@@ -95,7 +94,7 @@ fun AdminHighlightsScreen() {
             LaunchedEffect(list.items.first().id) { listState.scrollToItem(0) }
             LazyColumn(state = listState, contentPadding = ListPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(list.items, key = { it.id }) { h ->
-                    AdminHighlightCard(h, onEdit = { editing = h }) { vm.setStatus(h.id, it, message) }
+                    AdminHighlightCard(h, vm.cardClicks(h.id) { editing = h }, onEdit = { editing = h }) { vm.setStatus(h.id, it, message) }
                 }
                 loadMoreItem(list, vm::loadMore)
             }
@@ -112,8 +111,8 @@ fun AdminHighlightsScreen() {
 }
 
 @Composable
-private fun AdminHighlightCard(h: AdminHighlight, onEdit: () -> Unit, onSetStatus: (String) -> Unit) {
-    CardBox(onClick = onEdit) {
+private fun AdminHighlightCard(h: AdminHighlight, clicks: CardClicks, onEdit: () -> Unit, onSetStatus: (String) -> Unit) {
+    CardBox(color = cardColor(clicks), onClick = clicks.onClick, onLongClick = clicks.onLongClick) {
         Row {
             NewsImage(h.thumbnailUrl, Modifier.size(width = 96.dp, height = 54.dp).clip(RoundedCornerShape(8.dp)), stripes = 2)
             Spacer(Modifier.width(10.dp))

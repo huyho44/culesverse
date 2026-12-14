@@ -47,6 +47,8 @@ describe('Content (e2e)', () => {
             publishedAt: hoursFromNow(-3),
             status: PublishStatus.WITHDRAWN,
           },
+          // Published for a later time: hidden until then (scheduled publishing).
+          { title: 'Scheduled', publisher: 'x', publishedAt: hoursFromNow(5) },
         ].map((n) => ({
           status: PublishStatus.PUBLISHED,
           createdById: adminId,
@@ -85,6 +87,22 @@ describe('Content (e2e)', () => {
         'No publisher or date',
       ]);
       expect(second.body.nextCursor).toBeNull();
+    });
+
+    it('a scheduled item is hidden from the list and its page until its time', async () => {
+      const scheduled = await f.db.newsItem.findFirstOrThrow({
+        where: { title: 'Scheduled' },
+      });
+      await api(app).get(`/news/${scheduled.id}`).expect(404);
+      await f.db.newsItem.update({
+        where: { id: scheduled.id },
+        data: { publishedAt: hoursFromNow(-100) },
+      });
+      await api(app).get(`/news/${scheduled.id}`).expect(200);
+      await f.db.newsItem.update({
+        where: { id: scheduled.id },
+        data: { status: PublishStatus.DRAFT },
+      });
     });
 
     it('a draft or withdrawn item is "no longer available" (404)', async () => {

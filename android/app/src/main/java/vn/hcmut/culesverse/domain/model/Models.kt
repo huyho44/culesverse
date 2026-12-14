@@ -632,6 +632,11 @@ data class NewsDraft(
     val isOfficial: Boolean = false,
     /** https link to the article's picture, shown on the news card. */
     val thumbnailUrl: String? = null,
+    /**
+     * ISO 8601 time fans see the article from. null for a new article = the moment it is published.
+     * A time in the future schedules it: published, but hidden until then.
+     */
+    val publishedAt: String? = null,
 )
 
 /**
@@ -760,4 +765,150 @@ data class WatchPartyDraft(
     val startsAt: String,
     val organizerName: String?,
     val capacity: Int?,
+)
+
+/** A story as administrators see it: any status, future days included (FR-27). [publishDate]: "YYYY-MM-DD". */
+@Serializable
+data class AdminStory(
+    val id: String,
+    val title: String,
+    val body: String,
+    val imageUrl: String? = null,
+    val publishDate: String,
+    val status: String, // DRAFT | PUBLISHED | WITHDRAWN
+)
+
+/** The story form of an administrator. The story becomes "today's story" on [publishDate] (Vietnam date). */
+data class StoryDraft(
+    val title: String,
+    val body: String,
+    val imageUrl: String?,
+    val publishDate: String,
+)
+
+@Serializable
+data class AdminPollOption(val id: String, val label: String, val voteCount: Int = 0)
+
+/** A poll as administrators see it: drafts included, vote counts always shown (FR-27). */
+@Serializable
+data class AdminPoll(
+    val id: String,
+    val question: String,
+    val status: String, // DRAFT | OPEN | CLOSED (an OPEN poll past closesAt is CLOSED)
+    val closesAt: String? = null,
+    val kind: String = "MANUAL", // MANUAL | MATCH_PREDICTION | MATCH_MOTM (opened by the server)
+    val matchId: String? = null,
+    val createdAt: String,
+    val options: List<AdminPollOption> = emptyList(),
+)
+
+/** The poll form. [closesAt]: ISO 8601 UTC in the future, or null for a poll closed by hand. */
+data class PollDraft(
+    val question: String,
+    val options: List<String>,
+    val closesAt: String?,
+    val matchId: String? = null,
+)
+
+/** Answer of POST /admin/polls/auto (A-13). */
+@Serializable
+data class AutoPollResult(val predictionsOpened: Int = 0, val predictionsUpdated: Int = 0, val motmOpened: Int = 0)
+
+@Serializable
+data class BankOption(val id: String? = null, val label: String, val isCorrect: Boolean)
+
+/** A question of the daily quiz bank, with its correct answer (A-13). [lastUsedOn]: "YYYY-MM-DD" or null. */
+@Serializable
+data class BankQuestion(
+    val id: String,
+    val prompt: String,
+    val explanation: String? = null,
+    val topic: String? = null,
+    val difficulty: String, // EASY | MEDIUM | HARD
+    val isActive: Boolean = true,
+    val lastUsedOn: String? = null,
+    val createdAt: String,
+    val options: List<BankOption> = emptyList(),
+)
+
+/** The quiz question form: 2-6 options, exactly one correct (FR-27). */
+data class BankQuestionDraft(
+    val prompt: String,
+    val explanation: String?,
+    val topic: String?,
+    val difficulty: String,
+    val options: List<BankOption>,
+)
+
+// ---------- Administration across modules (A-21) ----------
+
+/** An account as administrators see it (never the password). */
+@Serializable
+data class ManagedUser(
+    val id: String,
+    val email: String,
+    val displayName: String,
+    val avatarUrl: String? = null,
+    val role: String, // USER | MODERATOR | ADMIN
+    val status: String, // ACTIVE | SUSPENDED
+    val createdAt: String,
+)
+
+@Serializable
+data class AuditActor(val id: String, val displayName: String, val role: String)
+
+/** One line of the audit log: who did what to which item, and when. */
+@Serializable
+data class AuditEntry(
+    val id: String,
+    val area: String, // ADMIN | MODERATION
+    val action: String, // CREATE, UPDATE, PUBLISHED, WITHDRAWN, HIDE, SUSPENDED, ROLE_ADMIN, SYNC_FIXTURES...
+    val targetType: String,
+    val targetId: String? = null,
+    val summary: String? = null,
+    val createdAt: String,
+    val actor: AuditActor,
+)
+
+@Serializable
+data class DashNews(val drafts: Int = 0, val scheduled: Int = 0)
+
+@Serializable
+data class DashStories(val drafts: Int = 0, val upcoming: Int = 0, val shownToday: String? = null)
+
+@Serializable
+data class DashDrafts(val drafts: Int = 0)
+
+@Serializable
+data class DashHighlights(val drafts: Int = 0, val matchesWithoutVideo: Int = 0)
+
+@Serializable
+data class DashVenues(val drafts: Int = 0, val upcomingWatchParties: Int = 0)
+
+@Serializable
+data class DashPolls(val drafts: Int = 0, val open: Int = 0)
+
+@Serializable
+data class DashQuiz(val active: Map<String, Int> = emptyMap(), val inactive: Int = 0)
+
+@Serializable
+data class DashUsers(val total: Int = 0, val suspended: Int = 0, val moderators: Int = 0, val admins: Int = 0)
+
+@Serializable
+data class DashSync(val matchesSyncedAt: String? = null, val clubSyncedAt: String? = null)
+
+/** GET /admin/dashboard: the work waiting in every part of the administration. */
+@Serializable
+data class AdminDashboard(
+    val news: DashNews = DashNews(),
+    val stories: DashStories = DashStories(),
+    val history: DashDrafts = DashDrafts(),
+    val highlights: DashHighlights = DashHighlights(),
+    val venues: DashVenues = DashVenues(),
+    val polls: DashPolls = DashPolls(),
+    val quiz: DashQuiz = DashQuiz(),
+    val users: DashUsers = DashUsers(),
+    val pendingReports: Int = 0,
+    val sync: DashSync = DashSync(),
+    val recentActivity: List<AuditEntry> = emptyList(),
 )

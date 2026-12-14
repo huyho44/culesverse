@@ -30,6 +30,18 @@ type NewsListItem = Prisma.NewsItemGetPayload<{
 type NewsCursor = { p: string | null; id: string };
 
 /**
+ * What fans can see: published, and not scheduled for later. An administrator schedules an
+ * article by publishing it with a publishedAt in the future; it appears when that time comes,
+ * with no job to run. An undated article (publishedAt null) is visible at once.
+ */
+export function visibleNow(now: Date): Prisma.NewsItemWhereInput {
+  return {
+    status: PublishStatus.PUBLISHED,
+    OR: [{ publishedAt: null }, { publishedAt: { lte: now } }],
+  };
+}
+
+/**
  * FR-01: published news, newest first.
  * publisher and publishedAt may be null (Section 5.1.2); such items are still listed,
  * after the dated ones, and the app shows "unavailable" for the missing value (NFR-04).
@@ -43,8 +55,8 @@ export class NewsService {
 
     const rows = await this.prisma.newsItem.findMany({
       where: {
-        status: PublishStatus.PUBLISHED,
-        ...(after && { OR: this.afterCursor(after) }),
+        ...visibleNow(new Date()),
+        ...(after && { AND: [{ OR: this.afterCursor(after) }] }),
       },
       orderBy: [
         { publishedAt: { sort: 'desc', nulls: 'last' } },
@@ -63,7 +75,7 @@ export class NewsService {
   /** FR-01: opening an item shows its summary or body, publisher, date and source link. */
   async get(id: string) {
     const item = await this.prisma.newsItem.findFirst({
-      where: { id, status: PublishStatus.PUBLISHED },
+      where: { id, ...visibleNow(new Date()) },
       select: { ...NEWS_LIST_SELECT, body: true },
     });
     // A DRAFT or WITHDRAWN item looks exactly like a missing one (Table 5.2.1: 404).

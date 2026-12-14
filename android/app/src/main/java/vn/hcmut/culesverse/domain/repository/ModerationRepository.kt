@@ -1,5 +1,6 @@
 package vn.hcmut.culesverse.domain.repository
 
+import vn.hcmut.culesverse.domain.model.AuditEntry
 import vn.hcmut.culesverse.domain.model.DecisionResult
 import vn.hcmut.culesverse.domain.model.Page
 import vn.hcmut.culesverse.domain.model.QueuedReport
@@ -18,4 +19,7 @@ interface ModerationRepository {
 
     /** Removes the profile picture of a user. Moderators only (A-18). */
     suspend fun removeAvatar(userId: String): Result<Unit>
+
+    /** The moderation part of the audit log (A-21), newest first: who hid or dismissed what. */
+    suspend fun moderationLog(cursor: String? = null): Result<Page<AuditEntry>>
 }

@@ -14,10 +14,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -43,60 +45,32 @@ import vn.hcmut.culesverse.domain.model.NewsItem
 import vn.hcmut.culesverse.domain.repository.AdminRepository
 import vn.hcmut.culesverse.ui.LocalNav
 import vn.hcmut.culesverse.ui.common.CardBox
-import vn.hcmut.culesverse.ui.common.ChipRow
 import vn.hcmut.culesverse.ui.common.EmptyState
 import vn.hcmut.culesverse.ui.common.ListPadding
-import vn.hcmut.culesverse.ui.common.LoadViewModel
 import vn.hcmut.culesverse.ui.common.NewsImage
+import vn.hcmut.culesverse.ui.common.Pill
 import vn.hcmut.culesverse.ui.common.Screen
 import vn.hcmut.culesverse.ui.common.StateContent
 import vn.hcmut.culesverse.ui.common.asApiError
 import vn.hcmut.culesverse.ui.common.formatRelative
+import vn.hcmut.culesverse.ui.common.loadMoreItem
 import vn.hcmut.culesverse.ui.common.rememberMessage
+import vn.hcmut.culesverse.ui.news.NewsArticle
 import vn.hcmut.culesverse.ui.theme.Blue
+import vn.hcmut.culesverse.ui.theme.Gold
+import vn.hcmut.culesverse.ui.theme.Ink
 import vn.hcmut.culesverse.ui.theme.Muted
 
-/** FR-25: write, edit or import news, then publish or withdraw it. */
+/** FR-25: write, edit or import news, then publish or withdraw it. One ViewModel per status tab. */
 class AdminNewsViewModel(
     status: String,
     private val repo: AdminRepository,
-) : LoadViewModel<List<NewsItem>>({ repo.news(status) }) {
+) : AdminContentViewModel<NewsItem, NewsDraft>({ cursor -> repo.news(status, cursor) }) {
 
-    // State of the editor's last save, read by NewsEditorDialog.
-    var saving by mutableStateOf(false)
-        private set
-    var saveError by mutableStateOf<String?>(null)
-        private set
+    override suspend fun send(id: String?, draft: NewsDraft) =
+        (if (id == null) repo.createNews(draft) else repo.updateNews(id, draft)).map { SavedItem(it.id, it.status) }
 
-    fun clearSaveError() { saveError = null }
-
-    /**
-     * Creates (id = null) or edits an article. With [publish] it is then published: two calls,
-     * because the API creates every article as a DRAFT (catalog 5.2.3). [onDone] closes the editor;
-     * on an error the editor stays open with the message, so nothing typed is lost.
-     */
-    fun save(id: String?, draft: NewsDraft, publish: Boolean, onDone: (String) -> Unit) {
-        saving = true
-        saveError = null
-        viewModelScope.launch {
-            val saved = if (id == null) repo.createNews(draft) else repo.updateNews(id, draft)
-            saved.onFailure {
-                saving = false
-                saveError = it.asApiError().message
-                return@launch
-            }
-            val item = saved.getOrThrow()
-            val message = if (publish && item.status != "PUBLISHED") {
-                repo.setNewsStatus(item.id, "PUBLISHED").fold(
-                    onSuccess = { "Published" },
-                    onFailure = { "Saved as draft, but not published: ${it.asApiError().message}" },
-                )
-            } else if (id == null) "Draft saved" else "Changes saved"
-            saving = false
-            onDone(message)
-            load(showSpinner = false)
-        }
-    }
+    override suspend fun sendStatus(id: String, status: String) = repo.setNewsStatus(id, status)
 
     /** Reads the news sources on the server; new articles are published at once (server default). */
     fun importFromSources(onResult: (String) -> Unit) {
@@ -109,16 +83,8 @@ class AdminNewsViewModel(
                         "${result.created} new article(s) $where" +
                             (if (failed.isEmpty()) "" else " · could not read ${failed.joinToString()}"),
                     )
-                    load(showSpinner = false)
+                    refresh(showProgress = false)
                 }
-                .onFailure { onResult(it.asApiError().message) }
-        }
-    }
-
-    fun setStatus(id: String, status: String, onResult: (String) -> Unit) {
-        viewModelScope.launch {
-            repo.setNewsStatus(id, status)
-                .onSuccess { onResult("Status: ${status.lowercase()}"); load(showSpinner = false) }
                 .onFailure { onResult(it.asApiError().message) }
         }
     }
@@ -135,13 +101,14 @@ fun AdminNewsScreen() {
     val nav = LocalNav.current
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var editor by remember { mutableStateOf<EditorTarget?>(null) }
+    var previewing by remember { mutableStateOf<NewsItem?>(null) }
     val status = STATUSES[tab].first
     val vm: AdminNewsViewModel = viewModel(key = "admin-news-$status") { AdminNewsViewModel(status, CulesApp.container.admin) }
     val message = rememberMessage()
     val state by vm.state.collectAsState()
     // Each tab keeps its own ViewModel: reload when coming back to a tab, since an action in
     // another tab (publish, withdraw, import) may have moved articles here.
-    LaunchedEffect(status) { vm.load(showSpinner = false) }
+    LaunchedEffect(status) { vm.refresh(showProgress = false) }
 
     Screen("Manage news", onBack = nav::popBackStack, actions = {
         IconButton(onClick = { message("Importing…"); vm.importFromSources(message) }) {
@@ -149,9 +116,9 @@ fun AdminNewsScreen() {
         }
         IconButton(onClick = { editor = EditorTarget.New }) { Icon(Icons.Filled.Add, "New article", tint = Color.White) }
     }) {
-        ChipRow(STATUSES.map { it.second }, tab, { tab = it })
-        StateContent(state, { vm.load() }, errorTitle = "Could not load news") { items ->
-            if (items.isEmpty()) {
+        StatusTabsOrSelection(vm, tab, { tab = it }, message)
+        StateContent(state, { vm.refresh() }, errorTitle = "Could not load news") { list ->
+            if (list.items.isEmpty()) {
                 EmptyState(Icons.AutoMirrored.Filled.Article, "Nothing here", "No articles with this status.", "New article") {
                     editor = EditorTarget.New
                 }
@@ -160,17 +127,28 @@ fun AdminNewsScreen() {
             // The list keeps its scroll position by item key, so a new article added above would
             // stay hidden: jump to the top whenever the first article changes (save, import).
             val listState = rememberLazyListState()
-            LaunchedEffect(items.first().id) { listState.scrollToItem(0) }
+            LaunchedEffect(list.items.first().id) { listState.scrollToItem(0) }
             LazyColumn(state = listState, contentPadding = ListPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(items, key = { it.id }) { n ->
+                if (vm.selected.isEmpty()) item { Text("Tip: press and hold an article to select several.", color = Muted, fontSize = 12.sp) }
+                items(list.items, key = { it.id }) { n ->
                     AdminNewsCard(
                         n,
+                        vm.cardClicks(n.id) { editor = EditorTarget.Existing(n) },
                         onEdit = { editor = EditorTarget.Existing(n) },
+                        onPreview = { previewing = n },
                         onSetStatus = { newStatus -> vm.setStatus(n.id, newStatus, message) },
                     )
                 }
+                loadMoreItem(list, vm::loadMore)
             }
         }
+    }
+
+    previewing?.let { n ->
+        PreviewDialog(
+            onDismiss = { previewing = null },
+            onPublish = ({ vm.setStatus(n.id, "PUBLISHED", message) }).takeIf { n.status != "PUBLISHED" },
+        ) { modifier -> NewsArticle(n, modifier) }
     }
 
     editor?.let { target ->
@@ -187,17 +165,28 @@ fun AdminNewsScreen() {
     }
 }
 
-/** One article for the admin: picture, title, source and time, summary, link; then Edit and Publish/Withdraw. */
+/**
+ * One article for the admin: picture, title, source and time, summary, link; then Preview, Edit and
+ * Publish/Withdraw. A published article whose time is still to come is marked Scheduled.
+ */
 @Composable
-private fun AdminNewsCard(n: NewsItem, onEdit: () -> Unit, onSetStatus: (String) -> Unit) {
-    CardBox(onClick = onEdit) {
+private fun AdminNewsCard(
+    n: NewsItem,
+    clicks: CardClicks,
+    onEdit: () -> Unit,
+    onPreview: () -> Unit,
+    onSetStatus: (String) -> Unit,
+) {
+    CardBox(color = cardColor(clicks), onClick = clicks.onClick, onLongClick = clicks.onLongClick) {
         Row {
             NewsImage(n.thumbnailUrl, Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)), stripes = 2)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
+                if (isScheduled(n)) Pill("SCHEDULED · ${vietnamTimeText(n.publishedAt)}", Gold, Ink)
                 Text(n.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Text("${n.publisher ?: "No source"} · ${formatRelative(n.publishedAt)}", color = Muted, fontSize = 12.sp)
             }
+            if (clicks.selected) Icon(Icons.Filled.CheckCircle, "Selected", tint = Blue)
         }
         n.summary?.let {
             Spacer(Modifier.height(6.dp))
@@ -207,6 +196,7 @@ private fun AdminNewsCard(n: NewsItem, onEdit: () -> Unit, onSetStatus: (String)
             Text(it, color = Blue, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.height(8.dp))
+        TextButton(onClick = onPreview) { Text("Preview as fans see it") }
         EditAndStatusButtons(n.status, onEdit, onSetStatus)
     }
 }

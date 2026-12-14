@@ -447,4 +447,142 @@ describe('Administration (e2e)', () => {
         .expect(400);
     });
   });
+  describe('A-21 users, audit log and dashboard', () => {
+    it('NFR-06: only administrators manage accounts, read the full log and the dashboard', async () => {
+      const [member, moderator] = [
+        await f.user(),
+        await f.user(UserRole.MODERATOR),
+      ];
+      for (const token of [member.token, moderator.token]) {
+        await api(app, token).get('/admin/users').expect(403);
+        await api(app, token).get('/admin/audit-log').expect(403);
+        await api(app, token).get('/admin/dashboard').expect(403);
+        await api(app, token)
+          .patch(`/admin/users/${member.id}`)
+          .send({ status: 'SUSPENDED' })
+          .expect(403);
+      }
+      await api(app, member.token).get('/moderation/audit-log').expect(403);
+      expect(
+        (await f.db.user.findUniqueOrThrow({ where: { id: member.id } }))
+          .status,
+      ).toBe('ACTIVE');
+    });
+
+    it('finds accounts by part of the name or e-mail, any case', async () => {
+      const target = await f.user(UserRole.USER, 'Ronaldinho Gaucho');
+      const res = await as().get('/admin/users?q=ronaldINHO').expect(200);
+      expect(res.body.items.map((u: { id: string }) => u.id)).toEqual([
+        target.id,
+      ]);
+      expect(res.body.items[0]).not.toHaveProperty('passwordHash');
+    });
+
+    it('suspending refuses the tokens already handed out and revokes the sessions', async () => {
+      const target = await f.user();
+      await f.db.refreshToken.create({
+        data: {
+          userId: target.id,
+          tokenHash: `hash-${target.id}`,
+          expiresAt: hoursFromNow(24),
+        },
+      });
+      await api(app, target.token).get('/me').expect(200);
+      await as()
+        .patch(`/admin/users/${target.id}`)
+        .send({ status: 'SUSPENDED' })
+        .expect(200);
+      const res = await api(app, target.token).get('/me').expect(403);
+      expect(res.body.error.message).toMatch(/suspended/);
+      // Public pages still open, as a guest.
+      await api(app, target.token).get('/news').expect(200);
+      expect(
+        await f.db.refreshToken.count({
+          where: { userId: target.id, revokedAt: null },
+        }),
+      ).toBe(0);
+
+      await as()
+        .patch(`/admin/users/${target.id}`)
+        .send({ status: 'ACTIVE' })
+        .expect(200);
+      await api(app, target.token).get('/me').expect(200);
+    });
+
+    it('a new role applies to the next request, without signing in again', async () => {
+      const target = await f.user();
+      await api(app, target.token).get('/moderation/reports').expect(403);
+      await as()
+        .patch(`/admin/users/${target.id}`)
+        .send({ role: 'MODERATOR' })
+        .expect(200);
+      await api(app, target.token).get('/moderation/reports').expect(200);
+    });
+
+    it('an administrator cannot change their own account; null is refused', async () => {
+      await as()
+        .patch(`/admin/users/${admin.id}`)
+        .send({ role: 'USER' })
+        .expect(409);
+      const other = await f.user();
+      await as()
+        .patch(`/admin/users/${other.id}`)
+        .send({ role: null })
+        .expect(400);
+      expect(
+        (await f.db.user.findUniqueOrThrow({ where: { id: admin.id } })).role,
+      ).toBe(UserRole.ADMIN);
+    });
+
+    it('every successful write is logged with who, what and when; a refused one is not', async () => {
+      const before = await f.db.auditLog.count();
+      const created = await as()
+        .post('/admin/news')
+        .send({ title: 'Logged article', publisher: 'FC Barcelona' })
+        .expect(201);
+      await as().post('/admin/news').send({ title: '' }).expect(400);
+      expect(await f.db.auditLog.count()).toBe(before + 1);
+
+      const res = await as().get('/admin/audit-log?limit=1').expect(200);
+      expect(res.body.items[0]).toMatchObject({
+        area: 'ADMIN',
+        action: 'CREATE',
+        targetType: 'news',
+        targetId: created.body.id,
+        summary: 'Logged article',
+        actor: { id: admin.id, role: 'ADMIN' },
+      });
+    });
+
+    it('moderators read only the moderation part of the log', async () => {
+      const moderator = await f.user(UserRole.MODERATOR);
+      await f.db.auditLog.create({
+        data: {
+          actorId: moderator.id,
+          area: 'MODERATION',
+          action: 'HIDE',
+          targetType: 'reports',
+        },
+      });
+      const res = await api(app, moderator.token)
+        .get('/moderation/audit-log')
+        .expect(200);
+      expect(res.body.items.length).toBeGreaterThan(0);
+      expect(
+        res.body.items.every((e: { area: string }) => e.area === 'MODERATION'),
+      ).toBe(true);
+    });
+
+    it('the dashboard counts the work waiting in one request', async () => {
+      const res = await as().get('/admin/dashboard').expect(200);
+      expect(res.body).toMatchObject({
+        news: { drafts: expect.any(Number), scheduled: expect.any(Number) },
+        quiz: {
+          active: { EASY: expect.any(Number), HARD: expect.any(Number) },
+        },
+        users: { admins: expect.any(Number) },
+      });
+      expect(Array.isArray(res.body.recentActivity)).toBe(true);
+    });
+  });
 });

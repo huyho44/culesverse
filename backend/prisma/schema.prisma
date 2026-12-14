@@ -196,6 +196,7 @@ model User {
   reports        Report[]             @relation("ReportReporter")
   decisions      ModerationDecision[] @relation("DecisionModerator")
   avatar         UserAvatar?
+  auditLogs      AuditLog[]
 
   @@map("users")
 }
@@ -891,4 +892,26 @@ model ModerationDecision {
   moderator User   @relation("DecisionModerator", fields: [moderatorId], references: [id])
 
   @@map("moderation_decisions")
+}
+
+/// Who changed what in the administration (A-21): every successful write under /admin and
+/// /moderation. Rows are only added, never changed or deleted.
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String   @map("actor_id") @db.Uuid
+  /// ADMIN (content, users, data jobs) or MODERATION (reports, avatars): a moderator only reads the latter.
+  area       String   @db.VarChar(20)
+  /// CREATE, UPDATE, PUBLISHED, WITHDRAWN, OPEN, CLOSED, HIDE, DISMISS, SUSPENDED, ROLE_ADMIN, SYNC_FIXTURES...
+  action     String   @db.VarChar(40)
+  /// The path segment of the resource: news, history, stories, polls, users, reports, sync...
+  targetType String   @map("target_type") @db.VarChar(40)
+  targetId   String?  @map("target_id") @db.Uuid
+  /// A readable name of the target (title, question, user name) or the counts of a job.
+  summary    String?  @db.VarChar(300)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  actor User @relation(fields: [actorId], references: [id])
+
+  @@index([area, createdAt(sort: Desc)], map: "idx_audit_area_time")
+  @@map("audit_logs")
 }

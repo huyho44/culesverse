@@ -3,6 +3,7 @@ package vn.hcmut.culesverse.ui.common
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -286,11 +287,18 @@ fun CardBox(
     modifier: Modifier = Modifier,
     color: Color = Card,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null, // admin lists: select the card for a bulk action
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
         modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(color)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(
+                when {
+                    onLongClick != null -> Modifier.combinedClickable(onClick = onClick ?: {}, onLongClick = onLongClick)
+                    onClick != null -> Modifier.clickable(onClick = onClick)
+                    else -> Modifier
+                },
+            )
             .padding(14.dp),
         content = content,
     )
