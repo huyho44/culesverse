@@ -89,6 +89,7 @@ data class NewsRequest(
     val sourceUrl: String?,
     val isOfficial: Boolean,
     val thumbnailUrl: String?,
+    val publishedAt: String?,
 )
 
 /** Body of POST /admin/history and PATCH /admin/history/{id}; like [NewsRequest], PATCH sends every field, nulls included. */
@@ -144,3 +145,46 @@ data class CreateWatchPartyRequest(
     val organizerName: String? = null,
     val capacity: Int? = null,
 )
+
+/** Body of POST /admin/stories and PATCH /admin/stories/{id}; like [NewsRequest], PATCH sends every field, nulls included. */
+@Serializable
+data class StoryRequest(
+    val title: String,
+    val body: String,
+    val imageUrl: String?,
+    val publishDate: String,
+)
+
+/** Body of POST /admin/polls, and of PATCH for a draft (options can only change while it is a draft). */
+@Serializable
+data class PollRequest(
+    val question: String,
+    val options: List<String>,
+    val closesAt: String?,
+    val matchId: String?,
+)
+
+/** PATCH /admin/polls/{id} of an open poll: its options carry votes, so they are not sent. */
+@Serializable
+data class PollTextRequest(val question: String, val closesAt: String?)
+
+@Serializable
+data class BankOptionRequest(val label: String, val isCorrect: Boolean)
+
+/** Body of POST /admin/quiz-questions and PATCH /admin/quiz-questions/{id} (options replace the whole set). */
+@Serializable
+data class BankQuestionRequest(
+    val prompt: String,
+    val explanation: String?,
+    val topic: String?,
+    val difficulty: String,
+    val options: List<BankOptionRequest>,
+)
+
+/** PATCH /admin/quiz-questions/{id} {"isActive": false} takes a question out of the daily pick. */
+@Serializable
+data class ActiveRequest(val isActive: Boolean)
+
+/** PATCH /admin/users/{id} {"role"}; the status is sent alone with [StatusRequest] (null is refused). */
+@Serializable
+data class RoleRequest(val role: String)

@@ -21,15 +21,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Article
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.HowToVote
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.SmartDisplay
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -170,13 +176,19 @@ fun ProfileScreen() {
             if (session.role == "MODERATOR") {
                 SectionTitle("Moderation")
                 ReportsCard(summary?.pendingReports) { nav.navigate(Routes.MODERATION) }
+                NavRow(Icons.Filled.History, "Moderation log", "Decisions of every moderator") { nav.navigate(Routes.MODERATION_LOG) }
             }
             if (session.role == "ADMIN") {
                 SectionTitle("Manage content")
+                NavRow(Icons.Filled.Dashboard, "Administration", "What is waiting, users, activity log") { nav.navigate(Routes.ADMIN_DASHBOARD) }
                 NavRow(Icons.AutoMirrored.Filled.Article, "News", draftsLabel(summary?.newsDrafts)) { nav.navigate(Routes.ADMIN_NEWS) }
                 NavRow(Icons.Filled.EmojiEvents, "Club history") { nav.navigate(Routes.ADMIN_HISTORY) }
                 NavRow(Icons.Filled.SmartDisplay, "Match highlights") { nav.navigate(Routes.ADMIN_HIGHLIGHTS) }
                 NavRow(Icons.Filled.Place, "Venues and watch parties") { nav.navigate(Routes.ADMIN_VENUES) }
+                NavRow(Icons.AutoMirrored.Filled.MenuBook, "Daily stories") { nav.navigate(Routes.ADMIN_STORIES) }
+                NavRow(Icons.Filled.HowToVote, "Polls") { nav.navigate(Routes.ADMIN_POLLS) }
+                NavRow(Icons.Filled.Quiz, "Quiz questions") { nav.navigate(Routes.ADMIN_QUIZ) }
+                NavRow(Icons.Filled.Sync, "Data sync", "Matches, standings, club, highlights") { nav.navigate(Routes.ADMIN_SYNC) }
             }
 
             SectionTitle("Your activity")

@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import vn.hcmut.culesverse.CulesApp
+import vn.hcmut.culesverse.domain.model.ApiError
 import vn.hcmut.culesverse.domain.model.HistoryDraft
 import vn.hcmut.culesverse.domain.model.HistoryEntry
 import vn.hcmut.culesverse.domain.repository.AdminRepository
@@ -38,13 +39,13 @@ import vn.hcmut.culesverse.ui.club.CATEGORIES
 import vn.hcmut.culesverse.ui.club.HistoryRow
 import vn.hcmut.culesverse.ui.club.historyWhen
 import vn.hcmut.culesverse.ui.common.CardBox
-import vn.hcmut.culesverse.ui.common.ChipRow
 import vn.hcmut.culesverse.ui.common.EmptyState
 import vn.hcmut.culesverse.ui.common.FilterPill
 import vn.hcmut.culesverse.ui.common.ListPadding
 import vn.hcmut.culesverse.ui.common.Screen
 import vn.hcmut.culesverse.ui.common.SectionTitle
 import vn.hcmut.culesverse.ui.common.StateContent
+import vn.hcmut.culesverse.ui.common.UiState
 import vn.hcmut.culesverse.ui.common.humanize
 import vn.hcmut.culesverse.ui.common.loadMoreItem
 import vn.hcmut.culesverse.ui.common.rememberMessage
@@ -59,7 +60,14 @@ class AdminHistoryViewModel(status: String, private val repo: AdminRepository) :
     override suspend fun send(id: String?, draft: HistoryDraft) =
         (if (id == null) repo.createHistory(draft) else repo.updateHistory(id, draft)).map { SavedItem(it.id, it.status) }
 
-    override suspend fun sendStatus(id: String, status: String) = repo.setHistoryStatus(id, status)
+    override suspend fun sendStatus(id: String, status: String): Result<HistoryEntry> {
+        // FR-25: nothing is published without a source, also in a bulk action.
+        val entry = (state.value as? UiState.Success)?.data?.items?.firstOrNull { it.id == id }
+        if (status == "PUBLISHED" && entry != null && entry.source.isNullOrBlank()) {
+            return Result.failure(ApiError("VALIDATION_FAILED", "Add a source before publishing"))
+        }
+        return repo.setHistoryStatus(id, status)
+    }
 }
 
 /** Opened from Profile > Manage content > Club history. Same pattern as [AdminNewsScreen] (SCR-17). */
@@ -79,7 +87,7 @@ fun AdminHistoryScreen() {
     Screen("Manage history", onBack = nav::popBackStack, actions = {
         IconButton(onClick = { creating = true }) { Icon(Icons.Filled.Add, "New entry", tint = Color.White) }
     }) {
-        ChipRow(STATUSES.map { it.second }, tab, { tab = it })
+        StatusTabsOrSelection(vm, tab, { tab = it }, message)
         StateContent(state, { vm.refresh() }, errorTitle = "Could not load history") { list ->
             if (list.items.isEmpty()) {
                 EmptyState(Icons.Filled.EmojiEvents, "Nothing here", "No entries with this status.", "New entry") { creating = true }
@@ -90,7 +98,7 @@ fun AdminHistoryScreen() {
             LaunchedEffect(list.items.first().id) { listState.scrollToItem(0) }
             LazyColumn(state = listState, contentPadding = ListPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(list.items, key = { it.id }) { e ->
-                    AdminHistoryCard(e, onEdit = { editing = e }) { newStatus ->
+                    AdminHistoryCard(e, vm.cardClicks(e.id) { editing = e }, onEdit = { editing = e }) { newStatus ->
                         // FR-25: nothing is published without a source.
                         if (newStatus == "PUBLISHED" && e.source.isNullOrBlank()) message("Add a source before publishing")
                         else vm.setStatus(e.id, newStatus, message)
@@ -111,8 +119,8 @@ fun AdminHistoryScreen() {
 }
 
 @Composable
-private fun AdminHistoryCard(e: HistoryEntry, onEdit: () -> Unit, onSetStatus: (String) -> Unit) {
-    CardBox(onClick = onEdit) {
+private fun AdminHistoryCard(e: HistoryEntry, clicks: CardClicks, onEdit: () -> Unit, onSetStatus: (String) -> Unit) {
+    CardBox(color = cardColor(clicks), onClick = clicks.onClick, onLongClick = clicks.onLongClick) {
         Text(e.title, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         Text(listOfNotNull(humanize(e.category), historyWhen(e.eventDate, e.periodLabel)).joinToString(" · "), color = Blue, fontSize = 12.sp)
         e.description?.let { Text(it, color = Muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }

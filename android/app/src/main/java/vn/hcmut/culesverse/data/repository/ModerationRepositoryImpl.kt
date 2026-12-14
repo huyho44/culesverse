@@ -3,6 +3,7 @@ package vn.hcmut.culesverse.data.repository
 import vn.hcmut.culesverse.data.ApiClient
 import vn.hcmut.culesverse.data.remote.CreateReportRequest
 import vn.hcmut.culesverse.data.remote.DecisionRequest
+import vn.hcmut.culesverse.domain.model.AuditEntry
 import vn.hcmut.culesverse.domain.model.DecisionResult
 import vn.hcmut.culesverse.domain.model.Page
 import vn.hcmut.culesverse.domain.model.QueuedReport
@@ -22,4 +23,7 @@ class ModerationRepositoryImpl(private val client: ApiClient) : ModerationReposi
 
     override suspend fun removeAvatar(userId: String): Result<Unit> =
         apiCall { client.api.removeUserAvatar(userId).orThrow() }
+
+    override suspend fun moderationLog(cursor: String?): Result<Page<AuditEntry>> =
+        apiCall { client.api.moderationAuditLog(cursor) }
 }

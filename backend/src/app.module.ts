@@ -10,6 +10,7 @@ import { MatchModule } from './match/match.module.js';
 import { VenueModule } from './venue/venue.module.js';
 import { CommunityModule } from './community/community.module.js';
 import { ModerationModule } from './moderation/moderation.module.js';
+import { AdminModule } from './admin/admin.module.js';
 
 @Module({
   imports: [
@@ -23,7 +24,8 @@ import { ModerationModule } from './moderation/moderation.module.js';
     VenueModule,
     CommunityModule,
     ModerationModule,
-    // Next phase: admin content management (FR-25..27)
+    // Dashboard, user accounts and the audit log of the administration (A-21)
+    AdminModule,
   ],
   controllers: [HealthController],
 })

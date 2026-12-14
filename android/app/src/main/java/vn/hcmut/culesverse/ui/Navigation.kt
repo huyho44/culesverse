@@ -40,9 +40,16 @@ import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.launch
 import vn.hcmut.culesverse.CulesApp
 import vn.hcmut.culesverse.domain.model.Session
+import vn.hcmut.culesverse.ui.admin.AdminDashboardScreen
 import vn.hcmut.culesverse.ui.admin.AdminHighlightsScreen
 import vn.hcmut.culesverse.ui.admin.AdminHistoryScreen
 import vn.hcmut.culesverse.ui.admin.AdminNewsScreen
+import vn.hcmut.culesverse.ui.admin.AdminPollsScreen
+import vn.hcmut.culesverse.ui.admin.AdminQuizScreen
+import vn.hcmut.culesverse.ui.admin.AdminStoriesScreen
+import vn.hcmut.culesverse.ui.admin.AdminSyncScreen
+import vn.hcmut.culesverse.ui.admin.AdminUsersScreen
+import vn.hcmut.culesverse.ui.admin.AuditLogScreen
 import vn.hcmut.culesverse.ui.admin.AdminVenuesScreen
 import vn.hcmut.culesverse.ui.common.LocalSnackbar
 import vn.hcmut.culesverse.ui.club.PlayerScreen
@@ -86,6 +93,14 @@ object Routes {
     const val ADMIN_HISTORY = "admin-history"
     const val ADMIN_HIGHLIGHTS = "admin-highlights"
     const val ADMIN_VENUES = "admin-venues"
+    const val ADMIN_STORIES = "admin-stories"
+    const val ADMIN_POLLS = "admin-polls"
+    const val ADMIN_QUIZ = "admin-quiz"
+    const val ADMIN_SYNC = "admin-sync"
+    const val ADMIN_DASHBOARD = "admin-dashboard"
+    const val ADMIN_USERS = "admin-users"
+    const val ADMIN_LOG = "admin-log"
+    const val MODERATION_LOG = "moderation/log"
     const val DAILY_QUIZ = "quiz/today" // A-13 / M-08: the daily quiz from the question bank
 
     fun news(id: String) = "news/$id"
@@ -187,6 +202,14 @@ fun CulesNavHost() {
                 composable(Routes.ADMIN_HISTORY) { AdminHistoryScreen() }
                 composable(Routes.ADMIN_HIGHLIGHTS) { AdminHighlightsScreen() }
                 composable(Routes.ADMIN_VENUES) { AdminVenuesScreen() }
+                composable(Routes.ADMIN_STORIES) { AdminStoriesScreen() }
+                composable(Routes.ADMIN_POLLS) { AdminPollsScreen() }
+                composable(Routes.ADMIN_QUIZ) { AdminQuizScreen() }
+                composable(Routes.ADMIN_SYNC) { AdminSyncScreen() }
+                composable(Routes.ADMIN_DASHBOARD) { AdminDashboardScreen() }
+                composable(Routes.ADMIN_USERS) { AdminUsersScreen() }
+                composable(Routes.ADMIN_LOG) { AuditLogScreen(moderation = false) }
+                composable(Routes.MODERATION_LOG) { AuditLogScreen(moderation = true) }
 
                 composable("news/{id}") { NewsDetailScreen(it.id()) }
                 composable("story/{id}") { StoryScreen(it.id()) }

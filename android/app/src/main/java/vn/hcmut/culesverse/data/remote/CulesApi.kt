@@ -1,5 +1,6 @@
 package vn.hcmut.culesverse.data.remote
 
+import kotlinx.serialization.json.JsonObject
 import okhttp3.MultipartBody
 import retrofit2.Response
 import retrofit2.http.Body
@@ -193,7 +194,7 @@ interface CulesApi {
 
     // ----- Admin (FR-25, FR-26) -----
     @GET("admin/news")
-    suspend fun adminNews(@Query("status") status: String? = null): Page<NewsItem>
+    suspend fun adminNews(@Query("status") status: String? = null, @Query("cursor") cursor: String? = null): Page<NewsItem>
 
     @POST("admin/news")
     suspend fun createNews(@Body body: NewsRequest): NewsItem
@@ -261,4 +262,82 @@ interface CulesApi {
 
     @PATCH("admin/watch-parties/{id}")
     suspend fun setWatchPartyStatus(@Path("id") id: String, @Body body: StatusRequest): AdminWatchParty
+
+    // ----- Admin (FR-27): stories, polls, the daily quiz bank (A-13) -----
+    @GET("admin/stories")
+    suspend fun adminStories(@Query("status") status: String? = null, @Query("cursor") cursor: String? = null): Page<AdminStory>
+
+    @POST("admin/stories")
+    suspend fun createStory(@Body body: StoryRequest): AdminStory
+
+    @PATCH("admin/stories/{id}")
+    suspend fun updateStory(@Path("id") id: String, @Body body: StoryRequest): AdminStory
+
+    @PATCH("admin/stories/{id}")
+    suspend fun setStoryStatus(@Path("id") id: String, @Body body: StatusRequest): AdminStory
+
+    @GET("admin/polls")
+    suspend fun adminPolls(@Query("status") status: String? = null, @Query("cursor") cursor: String? = null): Page<AdminPoll>
+
+    @POST("admin/polls")
+    suspend fun createPoll(@Body body: PollRequest): AdminPoll
+
+    @PATCH("admin/polls/{id}")
+    suspend fun updatePoll(@Path("id") id: String, @Body body: PollRequest): AdminPoll
+
+    @PATCH("admin/polls/{id}")
+    suspend fun updatePollText(@Path("id") id: String, @Body body: PollTextRequest): AdminPoll
+
+    @PATCH("admin/polls/{id}")
+    suspend fun setPollStatus(@Path("id") id: String, @Body body: StatusRequest): AdminPoll
+
+    @POST("admin/polls/auto")
+    suspend fun runAutoPolls(): AutoPollResult
+
+    @GET("admin/quiz-questions")
+    suspend fun adminQuizQuestions(
+        @Query("difficulty") difficulty: String? = null,
+        @Query("active") active: Boolean? = null,
+        @Query("cursor") cursor: String? = null,
+    ): Page<BankQuestion>
+
+    @POST("admin/quiz-questions")
+    suspend fun createQuizQuestion(@Body body: BankQuestionRequest): BankQuestion
+
+    @PATCH("admin/quiz-questions/{id}")
+    suspend fun updateQuizQuestion(@Path("id") id: String, @Body body: BankQuestionRequest): BankQuestion
+
+    @PATCH("admin/quiz-questions/{id}")
+    suspend fun setQuizQuestionActive(@Path("id") id: String, @Body body: ActiveRequest): BankQuestion
+
+    // ----- Admin: run a sync or an import now (A-02, A-11, A-12, A-16). Each answers its own counts. -----
+    @POST("admin/sync/{job}")
+    suspend fun runSync(@Path("job") job: String): JsonObject
+
+    @POST("admin/highlight-import")
+    suspend fun importHighlights(): JsonObject
+
+    // ----- Administration across modules (A-21) -----
+    @GET("admin/dashboard")
+    suspend fun adminDashboard(): AdminDashboard
+
+    @GET("admin/users")
+    suspend fun adminUsers(
+        @Query("q") query: String? = null,
+        @Query("role") role: String? = null,
+        @Query("status") status: String? = null,
+        @Query("cursor") cursor: String? = null,
+    ): Page<ManagedUser>
+
+    @PATCH("admin/users/{id}")
+    suspend fun setUserRole(@Path("id") id: String, @Body body: RoleRequest): ManagedUser
+
+    @PATCH("admin/users/{id}")
+    suspend fun setUserStatus(@Path("id") id: String, @Body body: StatusRequest): ManagedUser
+
+    @GET("admin/audit-log")
+    suspend fun adminAuditLog(@Query("cursor") cursor: String? = null): Page<AuditEntry>
+
+    @GET("moderation/audit-log")
+    suspend fun moderationAuditLog(@Query("cursor") cursor: String? = null): Page<AuditEntry>
 }

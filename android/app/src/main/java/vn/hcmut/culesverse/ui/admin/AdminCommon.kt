@@ -12,13 +12,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -28,11 +31,14 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import vn.hcmut.culesverse.domain.model.Page
 import vn.hcmut.culesverse.ui.common.BlueButton
+import vn.hcmut.culesverse.ui.common.ChipRow
 import vn.hcmut.culesverse.ui.common.LightButton
 import vn.hcmut.culesverse.ui.common.PagedViewModel
 import vn.hcmut.culesverse.ui.common.Screen
 import vn.hcmut.culesverse.ui.common.asApiError
+import vn.hcmut.culesverse.ui.theme.Card
 import vn.hcmut.culesverse.ui.theme.Garnet
+import vn.hcmut.culesverse.ui.theme.Line
 import vn.hcmut.culesverse.ui.theme.Muted
 
 // Parts shared by the administrator's screens (FR-25, FR-26): the status tabs, the buttons of a
@@ -54,6 +60,9 @@ abstract class AdminContentViewModel<T, D>(
     /** Creates the item ([id] null) or changes it. */
     protected abstract suspend fun send(id: String?, draft: D): Result<SavedItem>
     protected abstract suspend fun sendStatus(id: String, status: String): Result<*>
+
+    /** The status "Publish now" moves a saved item to: PUBLISHED, or OPEN for a poll. */
+    protected open val publishedStatus: String = "PUBLISHED"
 
     // State of the form's last save, read by EditorDialog.
     var saving by mutableStateOf(false)
@@ -78,14 +87,45 @@ abstract class AdminContentViewModel<T, D>(
                 saveError = it.asApiError().message
                 return@launch
             }
-            val message = if (publish && item.status != "PUBLISHED") {
-                sendStatus(item.id, "PUBLISHED").fold(
+            val message = if (publish && item.status != publishedStatus) {
+                sendStatus(item.id, publishedStatus).fold(
                     onSuccess = { "Published" },
                     onFailure = { "Saved, but not published: ${it.asApiError().message}" },
                 )
             } else if (id == null) "Draft saved" else "Changes saved"
             saving = false
             onDone(message)
+            refresh(showProgress = false)
+        }
+    }
+
+    // ----- Bulk actions: long-press a card to select it, then publish or withdraw them all -----
+
+    /** Ids of the selected items of this tab; empty = not selecting. */
+    var selected by mutableStateOf<Set<String>>(emptySet())
+        private set
+    var bulkRunning by mutableStateOf(false)
+        private set
+
+    fun toggleSelected(id: String) {
+        selected = if (id in selected) selected - id else selected + id
+    }
+
+    fun clearSelection() { selected = emptySet() }
+
+    /**
+     * Moves every selected item to [status], one request each (the same PATCH as one item, so the
+     * server checks each one). Items that fail stay selected, so the action can be tried again.
+     */
+    fun setStatusOfSelected(status: String, onResult: (String) -> Unit) {
+        val ids = selected.toList()
+        if (ids.isEmpty() || bulkRunning) return
+        bulkRunning = true
+        viewModelScope.launch {
+            val failed = ids.filter { id -> sendStatus(id, status).isFailure }.toSet()
+            bulkRunning = false
+            selected = failed
+            onResult(bulkMessage(ids.size - failed.size, failed.size, status))
             refresh(showProgress = false)
         }
     }
@@ -112,6 +152,7 @@ internal fun EditAndStatusButtons(status: String?, onEdit: () -> Unit, onSetStat
 /**
  * The full-screen form to write or edit an item. [status] is null for a new one. [valid] enables
  * the buttons; [error] is the server's answer to the last save (e.g. 400), shown above them.
+ * With [saveLabel] there is one button only, for items that have no draft (quiz questions).
  */
 @Composable
 internal fun EditorDialog(
@@ -122,6 +163,7 @@ internal fun EditorDialog(
     error: String?,
     onDismiss: () -> Unit,
     onSave: (publish: Boolean) -> Unit,
+    saveLabel: String? = null,
     fields: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -133,7 +175,8 @@ internal fun EditorDialog(
                 ) {
                     fields()
                     error?.let { Text(it, color = Garnet, fontWeight = FontWeight.Medium) }
-                    EditorButtons(status, valid && !saving, onSave)
+                    if (saveLabel != null) BlueButton(saveLabel, { onSave(false) }, Modifier.fillMaxWidth(), enabled = valid && !saving)
+                    else EditorButtons(status, valid && !saving, onSave)
                     if (saving) Text("Saving…", color = Muted)
                 }
             }
@@ -181,3 +224,90 @@ internal fun Field(
 /** "At most 200 characters" when [value] is too long for the server's column. */
 internal fun tooLong(value: String, max: Int): String? =
     if (value.trim().length > max) "At most $max characters" else null
+
+/** "Are you sure?" before an action that cannot be undone (closing a poll, suspending an account). */
+@Composable
+internal fun ConfirmDialog(title: String, text: String, confirmLabel: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = { TextButton(onClick = { onDismiss(); onConfirm() }) { Text(confirmLabel, color = Garnet) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** "3 published", "2 withdrawn, 1 failed" after a bulk action. */
+internal fun bulkMessage(done: Int, failed: Int, status: String): String {
+    val verb = when (status) {
+        "PUBLISHED" -> "published"
+        "WITHDRAWN" -> "withdrawn"
+        "OPEN" -> "opened"
+        "CLOSED" -> "closed"
+        else -> status.lowercase()
+    }
+    return "$done $verb" + if (failed > 0) ", $failed failed (still selected)" else ""
+}
+
+/** The bulk action of a status tab: publish drafts and withdrawn items, withdraw published ones. */
+internal fun bulkTarget(tabStatus: String): Pair<String, String> =
+    if (tabStatus == "PUBLISHED") "WITHDRAWN" to "Withdraw" else "PUBLISHED" to "Publish"
+
+/** Shown instead of the status chips while items are selected. */
+@Composable
+internal fun SelectionBar(count: Int, actionLabel: String, running: Boolean, onAction: () -> Unit, onCancel: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("$count selected", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        TextButton(onClick = onCancel) { Text("Cancel") }
+        BlueButton(if (running) "Working…" else "$actionLabel $count", onAction, enabled = !running)
+    }
+}
+
+/** Long-press starts selecting; while selecting, a tap selects or unselects instead of opening the form. */
+internal class CardClicks(val onClick: () -> Unit, val onLongClick: () -> Unit, val selected: Boolean)
+
+internal fun <T> AdminContentViewModel<T, *>.cardClicks(id: String, onEdit: () -> Unit): CardClicks {
+    val selecting = selected.isNotEmpty()
+    return CardClicks(
+        onClick = { if (selecting) toggleSelected(id) else onEdit() },
+        onLongClick = { toggleSelected(id) },
+        selected = id in selected,
+    )
+}
+
+/**
+ * The page as fans will see it, before it is published (SCR-17). [onPublish] null = no button
+ * (the item is already published).
+ */
+@Composable
+internal fun PreviewDialog(onDismiss: () -> Unit, onPublish: (() -> Unit)?, page: @Composable (Modifier) -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize()) {
+            Screen("Preview: what fans see", onBack = onDismiss) {
+                page(Modifier.weight(1f))
+                Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LightButton("Close", onDismiss, Modifier.weight(1f))
+                    if (onPublish != null) BlueButton("Publish", { onDismiss(); onPublish() }, Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+/** The status chips, or the bulk action bar while items of the tab are selected. */
+@Composable
+internal fun StatusTabsOrSelection(vm: AdminContentViewModel<*, *>, tab: Int, onTab: (Int) -> Unit, message: (String) -> Unit) {
+    if (vm.selected.isEmpty()) {
+        ChipRow(STATUSES.map { it.second }, tab, onTab)
+    } else {
+        val (target, label) = bulkTarget(STATUSES[tab].first)
+        SelectionBar(vm.selected.size, label, vm.bulkRunning, { vm.setStatusOfSelected(target, message) }, vm::clearSelection)
+    }
+}
+
+/** Card background: darker while selected. */
+internal fun cardColor(clicks: CardClicks) = if (clicks.selected) Line else Card

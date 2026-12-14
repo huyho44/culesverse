@@ -172,40 +172,46 @@ internal fun NewsRow(n: NewsItem, onClick: () -> Unit) {
 fun NewsDetailScreen(id: String) {
     val vm: NewsDetailViewModel = viewModel(key = "news-$id") { NewsDetailViewModel(id, CulesApp.container.content) }
     val nav = LocalNav.current
-    val uri = LocalUriHandler.current
     val state by vm.state.collectAsState()
     Screen("News", onBack = nav::popBackStack) {
         StateContent(state, { vm.load() }, errorTitle = "Could not load this article") { n ->
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                NewsImage(n.thumbnailUrl, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-                Column(Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (n.isOfficial) { Pill("OFFICIAL", Blue); Spacer(Modifier.width(8.dp)) }
-                        Text(n.publisher ?: "Unknown source", color = Blue, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(n.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp)
-                    Spacer(Modifier.height(6.dp))
-                    Text("Published ${formatDateTime(n.publishedAt)}", color = Muted, fontSize = 12.sp)
-                    Spacer(Modifier.height(16.dp))
-                    n.summary?.let {
-                        Text(it, fontSize = 16.sp, lineHeight = 23.sp, fontWeight = FontWeight.Medium)
-                        Spacer(Modifier.height(12.dp))
-                    }
-                    when {
-                        n.body != null -> Text(n.body, fontSize = 15.sp, lineHeight = 22.sp)
-                        n.summary == null -> Text("No text available.", color = Muted, fontSize = 15.sp)
-                    }
-                    n.sourceUrl?.let { url ->
-                        Spacer(Modifier.height(20.dp))
-                        BlueButton(
-                            "Read full article" + (n.publisher?.let { " on $it" } ?: ""),
-                            { runCatching { uri.openUri(url) } },
-                            Modifier.fillMaxWidth(),
-                            icon = Icons.AutoMirrored.Filled.OpenInNew,
-                        )
-                    }
-                }
+            NewsArticle(n)
+        }
+    }
+}
+
+/** The page of an article (FR-01). Also the administrator's preview before publishing (SCR-17). */
+@Composable
+fun NewsArticle(n: NewsItem, modifier: Modifier = Modifier) {
+    val uri = LocalUriHandler.current
+    Column(modifier.verticalScroll(rememberScrollState())) {
+        NewsImage(n.thumbnailUrl, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (n.isOfficial) { Pill("OFFICIAL", Blue); Spacer(Modifier.width(8.dp)) }
+                Text(n.publisher ?: "Unknown source", color = Blue, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(n.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp)
+            Spacer(Modifier.height(6.dp))
+            Text("Published ${formatDateTime(n.publishedAt)}", color = Muted, fontSize = 12.sp)
+            Spacer(Modifier.height(16.dp))
+            n.summary?.let {
+                Text(it, fontSize = 16.sp, lineHeight = 23.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(12.dp))
+            }
+            when {
+                n.body != null -> Text(n.body, fontSize = 15.sp, lineHeight = 22.sp)
+                n.summary == null -> Text("No text available.", color = Muted, fontSize = 15.sp)
+            }
+            n.sourceUrl?.let { url ->
+                Spacer(Modifier.height(20.dp))
+                BlueButton(
+                    "Read full article" + (n.publisher?.let { " on $it" } ?: ""),
+                    { runCatching { uri.openUri(url) } },
+                    Modifier.fillMaxWidth(),
+                    icon = Icons.AutoMirrored.Filled.OpenInNew,
+                )
             }
         }
     }
